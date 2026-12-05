@@ -4,14 +4,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-node scripts/build-merged-catalog.mjs
+RESULT=$(node scripts/build-merged-catalog.mjs)
 
 if git diff --quiet -- merged-catalog.json; then
-  echo "merged catalog unchanged"
   exit 0
 fi
 
 git add merged-catalog.json
 git -c user.name="Paul Brand" -c user.email="terahurts@gmail.com" \
-  commit -m "merged catalog: refresh from the official catalog"
-git push origin main
+  commit -q -m "merged catalog: refresh from the official catalog"
+git push -q origin main
+
+echo "merged catalog refreshed"
+echo "$RESULT"
