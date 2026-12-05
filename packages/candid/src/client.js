@@ -195,10 +195,10 @@ class CandidElement extends HTMLElement {
           #candid-overlay .composer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
           #candid-overlay .composer textarea { font-size: 16px; }
           #candid-overlay .setup { padding: 0; align-items: stretch; }
-          #candid-overlay .setup-card { width: 100%; max-height: 100dvh; border-radius: 0; border: 0; padding: 16px 14px calc(18px + env(safe-area-inset-bottom)); }
+          #candid-overlay .setup-card { width: 100%; max-height: 100dvh; border-radius: 0; border: 0; padding: 16px 14px 0; }
           #candid-overlay .grid { grid-template-columns: 1fr; gap: 14px; }
           #candid-overlay .field select, #candid-overlay .field input, #candid-overlay .field textarea { font-size: 16px; }
-          #candid-overlay .setup-actions { flex-direction: column-reverse; align-items: stretch; }
+          #candid-overlay .setup-actions { position: sticky; bottom: 0; flex-direction: column; align-items: stretch; margin: 14px -14px 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: #14141c; border-top: 1px solid rgba(255,255,255,.1); }
           #candid-overlay .setup-actions > div { display: flex; flex-direction: column; gap: 8px; }
           #candid-overlay .setup-actions button { width: 100%; min-height: 44px; }
           #candid-overlay .preview { padding: 0; }
