@@ -116,7 +116,7 @@ class CandidElement extends HTMLElement {
     this._overlay.id = "candid-overlay";
     this._overlay.innerHTML = `
       <style>
-        #candid-overlay { position: fixed; inset: 0; z-index: 2147483000; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; }
+        #candid-overlay { position: fixed; inset: 0; z-index: 9990; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; }
         #candid-overlay .top { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); background: #0b0b12; border-bottom: 1px solid rgba(255,255,255,.08); }
         #candid-overlay .who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
         #candid-overlay .live { color: #fb7185; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
