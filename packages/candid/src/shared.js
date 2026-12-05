@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS = {
   lookMode: "add",
   lookText: "",
   styleProfileId: "photorealistic",
+  frameScale: null,
   refreshEvery: 0,
   useLastFrame: true,
   personaBriefMode: "auto",

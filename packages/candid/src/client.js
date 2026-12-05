@@ -126,8 +126,13 @@ class CandidElement extends HTMLElement {
         #candid-overlay .icon { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: #e2e8f0; cursor: pointer; }
         #candid-overlay .main { position: absolute; top: calc(56px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; display: flex; min-height: 0; }
         #candid-overlay .video { position: relative; flex: 1; min-width: 0; background: #05050a; overflow: hidden; }
-        #candid-overlay #char-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .35s; }
+        #candid-overlay .frame-box { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; }
+        #candid-overlay .frame-box.ready { display: block; }
+        #candid-overlay #char-img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .35s; user-select: none; -webkit-user-drag: none; }
         #candid-overlay #char-img.ready { opacity: 1; }
+        #candid-overlay .frame-handle { position: absolute; right: 12px; bottom: 78px; z-index: 6; width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(255,255,255,.55); background: rgba(10,10,16,.7); color: #fff; cursor: nwse-resize; display: none; align-items: center; justify-content: center; touch-action: none; }
+        #candid-overlay .frame-handle.show { display: flex; }
+        #candid-overlay .frame-handle::after { content: "⤡"; font-size: 13px; line-height: 1; }
         #candid-overlay .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); }
         #candid-overlay .pip { position: absolute; right: 16px; bottom: 70px; width: 160px; height: 200px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #15151f; }
         #candid-overlay .pip img { width: 100%; height: 100%; object-fit: cover; display: none; }
@@ -240,7 +245,8 @@ class CandidElement extends HTMLElement {
       </div>
       <div class="main">
         <section class="video">
-          <img id="char-img" alt="" />
+          <div class="frame-box" id="frame-box"><img id="char-img" alt="" /></div>
+          <div class="frame-handle" id="frame-handle" title="Drag to resize her frame. Double-click to reset."></div>
           <div class="empty" id="char-empty">Connecting camera...</div>
           <div class="pip"><img id="user-img" alt="" /><div class="empty" id="user-empty">You</div></div>
           <div class="foot">
@@ -474,6 +480,11 @@ class CandidElement extends HTMLElement {
       style.height = `${keyboard ? Math.max(240, Math.round(vv.height - top)) : Math.round(rect.height)}px`;
       style.right = "auto";
       style.bottom = "auto";
+      const key = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
+      if (key !== this._paneKey) {
+        this._paneKey = key;
+        if (!Number(this.state?.settings?.frameScale)) this.applyFrameSize();
+      }
     };
     const tick = () => {
       this._raf = requestAnimationFrame(tick);
@@ -482,6 +493,12 @@ class CandidElement extends HTMLElement {
     this._raf = requestAnimationFrame(tick);
     $("reset", this._overlay).addEventListener("click", () => this.reset());
     $("screenshot", this._overlay).addEventListener("click", () => this.screenshot());
+    $("frame-handle", this._overlay).addEventListener("pointerdown", (event) => this.startFrameResize(event));
+    $("frame-handle", this._overlay).addEventListener("dblclick", () => {
+      this.state.settings.frameScale = null;
+      this.applyFrameSize();
+      void this.saveFrameScale();
+    });
     $("refresh", this._overlay).addEventListener("click", () => this.refresh("both"));
     $("refresh-char", this._overlay).addEventListener("click", () => this.refresh("char"));
     $("refresh-user", this._overlay).addEventListener("click", () => this.refresh("user"));
@@ -679,13 +696,72 @@ class CandidElement extends HTMLElement {
     this.setStatus("Scene reset.");
   }
 
+  /** Draw the frame at its native pixels unless it would not fit, then fit. */
+  applyFrameSize() {
+    const img = $("char-img", this._overlay);
+    const box = $("frame-box", this._overlay);
+    if (!img || !box || !img.naturalWidth) return;
+    const video = this._overlay.querySelector(".video");
+    const rect = video.getBoundingClientRect();
+    const natW = img.naturalWidth;
+    const natH = img.naturalHeight;
+    let scale = Number(this.state.settings.frameScale);
+    if (!Number.isFinite(scale) || scale <= 0) {
+      scale = Math.min(1, rect.width / natW, (rect.height - 90) / natH);
+    }
+    scale = Math.max(0.1, Math.min(3, scale));
+    this._frameScale = scale;
+    box.style.width = `${Math.round(natW * scale)}px`;
+    box.style.height = `${Math.round(natH * scale)}px`;
+  }
+
+  startFrameResize(event) {
+    event.preventDefault();
+    const img = $("char-img", this._overlay);
+    if (!img?.naturalWidth) return;
+    const startX = event.clientX;
+    const startScale = this._frameScale || 1;
+    const natW = img.naturalWidth;
+    const move = (moveEvent) => {
+      const scale = Math.max(0.1, Math.min(3, startScale + (moveEvent.clientX - startX) / natW));
+      this.state.settings.frameScale = Number(scale.toFixed(3));
+      this.applyFrameSize();
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      void this.saveFrameScale();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  async saveFrameScale() {
+    try {
+      await api(`/api/candid/settings/${encodeURIComponent(this.state.chatId)}`, {
+        method: "POST",
+        body: JSON.stringify({ settings: { frameScale: this.state.settings.frameScale } }),
+      });
+    } catch {
+      /* the size still applies for this session */
+    }
+  }
+
   setFrames() {
     const { character, persona } = this.state.frames || {};
     if (character?.filePath) {
       const img = $("char-img", this._overlay);
+      const box = $("frame-box", this._overlay);
+      const ready = () => {
+        box.classList.add("ready");
+        this.applyFrameSize();
+        $("frame-handle", this._overlay).classList.add("show");
+      };
+      img.onload = ready;
       img.src = `/api/candid/frame/${encodeURIComponent(this.state.chatId)}/character?t=${encodeURIComponent(character.createdAt || "")}`;
       img.classList.add("ready");
       $("char-empty", this._overlay).style.display = "none";
+      if (img.complete && img.naturalWidth) ready();
     }
     if (persona?.filePath) {
       const img = $("user-img", this._overlay);
