@@ -3,6 +3,7 @@
 ## Group calls
 
 - [ ] Decide whether to support group chats at all. If yes: at most five participants including the user; each extra participant drops every character frame to 1/5 resolution, with an option to keep one participant at full size (Zoom/Teams style); frames refresh on that participant's turn rather than all at once.
+  - A turn means one character message. Only the character who just spoke is redrawn, which is also what makes the active-speaker full-size view work.
 
 ## References
 
