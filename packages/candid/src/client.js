@@ -65,6 +65,7 @@ class CandidElement extends HTMLElement {
     }
     if (this._onViewport) {
       if (window.visualViewport) window.visualViewport.removeEventListener("resize", this._onViewport);
+      window.removeEventListener("resize", this._onViewport);
       this._onViewport = null;
     }
     this._launcher?.remove();
@@ -110,7 +111,7 @@ class CandidElement extends HTMLElement {
     this._overlay.id = "candid-overlay";
     this._overlay.innerHTML = `
       <style>
-        #candid-overlay { position: fixed; inset: 0; z-index: 2147483000; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; height: 100dvh; }
+        #candid-overlay { position: fixed; inset: 0; z-index: 2147483000; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; }
         #candid-overlay .top { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); background: #0b0b12; border-bottom: 1px solid rgba(255,255,255,.08); }
         #candid-overlay .who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
         #candid-overlay .live { color: #fb7185; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
@@ -151,6 +152,12 @@ class CandidElement extends HTMLElement {
         #candid-overlay .composer textarea { flex: 1; min-height: 44px; max-height: 120px; resize: none; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: #14141c; color: #fff; padding: 11px 12px; font: 14px/1.4 system-ui, sans-serif; }
         #candid-overlay .send { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #f43f5e; color: #fff; font-weight: 700; }
         #candid-overlay .stop { height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #334155; color: #fff; font-weight: 700; }
+        #candid-overlay .confirm { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.62); }
+        #candid-overlay .confirm-card { width: min(420px, 100%); background: #14141c; border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+        #candid-overlay .confirm-card h2 { margin: 0 0 6px; font-size: 16px; }
+        #candid-overlay .confirm-card p { margin: 0 0 16px; color: #94a3b8; font-size: 13px; line-height: 1.45; }
+        #candid-overlay .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+        #candid-overlay .danger { padding: 9px 14px; border: 0; border-radius: 10px; background: #b91c1c; color: #fff; font-weight: 700; cursor: pointer; }
         #candid-overlay .setup { position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(0,0,0,.72); overflow-y: auto; }
         #candid-overlay .setup.show { display: flex; }
         #candid-overlay .setup-card { position: relative; width: min(780px, 100%); max-height: 92vh; overflow-y: auto; background: #14141c; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 22px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
@@ -207,6 +214,8 @@ class CandidElement extends HTMLElement {
           #candid-overlay #start { order: 4; grid-column: 1 / -1; }
           #candid-overlay .setup-actions button { width: 100%; min-height: 44px; font-size: 12px; }
           #candid-overlay #start { font-size: 14px; }
+          #candid-overlay .confirm-actions { flex-direction: column-reverse; }
+          #candid-overlay .confirm-actions button { width: 100%; min-height: 44px; }
           #candid-overlay .preview { padding: 0; }
           #candid-overlay .preview-card { width: 100%; max-height: 100dvh; border-radius: 0; }
         }
@@ -436,13 +445,20 @@ class CandidElement extends HTMLElement {
     // keyboard does not push the composer out of reach.
     this._onViewport = () => {
       if (!this._overlay) return;
+      // Sit below the Engine's own top bar so its menus stay reachable.
+      let offset = 0;
+      for (const header of document.querySelectorAll("header")) {
+        const rect = header.getBoundingClientRect();
+        if (rect.height > 20 && rect.top < 120) offset = Math.max(offset, Math.round(rect.bottom));
+      }
       const vv = window.visualViewport;
-      // Only shrink for an on-screen keyboard; otherwise let 100dvh own the height.
       const keyboard = Boolean(vv && vv.height < window.innerHeight - 80);
-      this._overlay.style.height = keyboard ? `${Math.round(vv.height)}px` : "";
+      this._overlay.style.top = `${offset}px`;
+      this._overlay.style.height = keyboard ? `${Math.max(240, Math.round(vv.height - offset))}px` : "";
     };
     this._onViewport();
     if (window.visualViewport) window.visualViewport.addEventListener("resize", this._onViewport);
+    window.addEventListener("resize", this._onViewport);
     $("reset", this._overlay).addEventListener("click", () => this.reset());
     $("screenshot", this._overlay).addEventListener("click", () => this.screenshot());
     $("refresh", this._overlay).addEventListener("click", () => this.refresh("both"));
@@ -612,7 +628,13 @@ class CandidElement extends HTMLElement {
   }
 
   async reset() {
-    if (!window.confirm("Reset the scene, frames and call settings for this chat? The messages stay.")) return;
+    const ok = await this.confirmDialog({
+      title: "Reset this call?",
+      message: "Frames and call settings for this chat are cleared. The messages stay.",
+      confirmLabel: "Reset",
+      danger: true,
+    });
+    if (!ok) return;
     await api(`/api/candid/reset/${encodeURIComponent(this.state.chatId)}`, { method: "POST", body: "{}" });
     this.state.settings = { ...DEFAULT_SETTINGS };
     this.state.frames = { character: null, persona: null };
@@ -798,8 +820,56 @@ class CandidElement extends HTMLElement {
     });
   }
 
+  confirmDialog({ title, message, confirmLabel = "Confirm", danger = false }) {
+    return new Promise((resolve) => {
+      const wrap = document.createElement("div");
+      wrap.className = "confirm";
+      wrap.innerHTML = `
+        <div class="confirm-card" role="dialog" aria-modal="true">
+          <h2></h2>
+          <p></p>
+          <div class="confirm-actions">
+            <button type="button" class="ghost" data-cancel>Cancel</button>
+            <button type="button" class="${danger ? "danger" : "primary"}" data-confirm></button>
+          </div>
+        </div>`;
+      wrap.querySelector("h2").textContent = title;
+      wrap.querySelector("p").textContent = message;
+      wrap.querySelector("[data-confirm]").textContent = confirmLabel;
+      const close = (value) => {
+        document.removeEventListener("keydown", onKey, true);
+        wrap.remove();
+        resolve(value);
+      };
+      const onKey = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          close(false);
+        } else if (event.key === "Enter") {
+          event.preventDefault();
+          close(true);
+        }
+      };
+      wrap.querySelector("[data-cancel]").addEventListener("click", () => close(false));
+      wrap.querySelector("[data-confirm]").addEventListener("click", () => close(true));
+      wrap.addEventListener("click", (event) => {
+        if (event.target === wrap) close(false);
+      });
+      document.addEventListener("keydown", onKey, true);
+      this._overlay.appendChild(wrap);
+      wrap.querySelector("[data-confirm]").focus();
+    });
+  }
+
   async deleteMessage(id) {
-    if (!window.confirm("Delete this message?")) return;
+    const ok = await this.confirmDialog({
+      title: "Delete this message?",
+      message: "It will be removed from the chat. This cannot be undone.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     this.setStatus("Deleting message...");
     await api(`/api/chats/${encodeURIComponent(this.state.chatId)}/messages/${encodeURIComponent(id)}`, {
       method: "DELETE",
