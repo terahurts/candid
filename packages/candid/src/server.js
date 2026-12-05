@@ -199,6 +199,8 @@ export async function activate(context) {
         characterOutfit,
         personaOutfit,
         personaNote: settings.personaBriefMode === "custom" ? settings.personaBriefNote : "",
+        initialLocation: settings.initialLocation || "",
+        initialOutfit: settings.initialOutfit || "",
         recent,
       }),
       { temperature: 0.4, maxTokens: 600 },
@@ -254,11 +256,17 @@ export async function activate(context) {
         const { character, persona, characterId, personaId } = await chatPeople(chatId);
         const session = await getSession(chatId);
         const settings = { ...session.settings, ...(req.body?.settings || {}) };
+        const initialLocation = String(settings.initialLocation || "").trim();
+        const initialOutfit = String(settings.initialOutfit || "").trim();
         // The brief only needs rewriting when the chat or the look actually moved;
         // a repeat refresh reuses it so a new seed alone varies the frame.
         const recent = await recentMessages(chatId);
+        const allMessages = await runtime.persistence.listMessages(chatId).catch(() => []);
+        const firstScene = !allMessages.some((message) => message.role === "assistant");
         const reuseKey = JSON.stringify({
           recent,
+          initialLocation,
+          initialOutfit,
           framing: settings.framing || "",
           customFraming: settings.customFraming || "",
           herCamera: settings.herCamera || "",
@@ -288,6 +296,11 @@ export async function activate(context) {
           personaOutfit,
         ).catch(() => null);
         if (!brief) return reply.status(502).send({ error: "The director could not produce a brief" });
+        if (firstScene) {
+          brief.character = { ...(brief.character || {}) };
+          if (initialLocation) brief.character.room = initialLocation;
+          if (initialOutfit) brief.character.outfit = initialOutfit;
+        }
         await saveSession(chatId, {
           ...session,
           brief,
@@ -447,5 +460,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.31" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.32" };
 }

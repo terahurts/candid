@@ -278,6 +278,12 @@ class CandidElement extends HTMLElement {
               <label class="field">Her outfit
                 <select id="her-outfit"></select>
               </label>
+              <label class="field">Starting location
+                <input id="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" />
+              </label>
+              <label class="field">Starting outfit
+                <input id="initial-outfit" maxlength="300" placeholder="e.g. a white vest and black shorts" />
+              </label>
               <label class="field">Framing
                 <select id="framing"><option value="auto">Auto</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
               </label>
@@ -316,9 +322,10 @@ class CandidElement extends HTMLElement {
               <label class="field">Size
                 <select id="size"><option value="720">720p class</option><option value="1080">1080p class</option><option value="custom">Custom</option></select>
               </label>
-              <label class="field">Refresh
-                <select id="refresh-every"><option value="0">Manual</option><option value="2">Every 2 replies</option><option value="3">Every 3 replies</option><option value="5">Every 5 replies</option></select>
+              <label class="field">Refresh after replies
+                <input id="refresh-every" type="number" min="0" max="50" step="1" value="0" />
               </label>
+              <p class="hint">0 refreshes only when you ask. Any other number refreshes after that many replies.</p>
               <label class="field">Image style
                 <select id="style-profile"><option value="photorealistic">Photorealistic</option><option value="cinematic">Cinematic</option><option value="anime">Anime</option><option value="digital-painting">Digital Painting</option></select>
               </label>
@@ -546,6 +553,8 @@ class CandidElement extends HTMLElement {
     $("custom-framing", this._overlay).value = s.customFraming || "";
     $("custom-wrap", this._overlay).style.display = s.framing === "custom" ? "" : "none";
     $("look", this._overlay).value = s.lookText || "";
+    $("initial-location", this._overlay).value = s.initialLocation || "";
+    $("initial-outfit", this._overlay).value = s.initialOutfit || "";
     $("size", this._overlay).value = s.size;
     $("refresh-every", this._overlay).value = String(s.refreshEvery || 0);
     $("style-profile", this._overlay).value = s.styleProfileId || "photorealistic";
@@ -590,8 +599,13 @@ class CandidElement extends HTMLElement {
       framing: $("framing", this._overlay).value,
       customFraming: $("custom-framing", this._overlay).value.trim(),
       lookText: $("look", this._overlay).value.trim(),
+      initialLocation: $("initial-location", this._overlay).value.trim(),
+      initialOutfit: $("initial-outfit", this._overlay).value.trim(),
       size: $("size", this._overlay).value,
-      refreshEvery: Number.parseInt($("refresh-every", this._overlay).value, 10) || 0,
+      refreshEvery: Math.min(
+        50,
+        Math.max(0, Number.parseInt($("refresh-every", this._overlay).value, 10) || 0),
+      ),
       styleProfileId: $("style-profile", this._overlay).value,
       useLastFrame: $("last-frame", this._overlay).checked,
     };

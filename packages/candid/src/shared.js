@@ -14,6 +14,8 @@ export const DEFAULT_SETTINGS = {
   yourAppearance: "auto",
   herOutfit: "auto",
   yourOutfit: "auto",
+  initialLocation: "",
+  initialOutfit: "",
   lookMode: "add",
   lookText: "",
   styleProfileId: "photorealistic",

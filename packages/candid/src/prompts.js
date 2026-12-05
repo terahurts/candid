@@ -148,6 +148,8 @@ export const directorPrompt = (context) => [
       context.characterOutfit ? `Character outfit: ${context.characterOutfit}.` : "Character outfit: the wardrobe is empty, choose one.",
       context.personaOutfit ? `Persona outfit: ${context.personaOutfit}.` : "Persona outfit: the wardrobe is empty, choose one.",
       context.personaNote ? `The user says about their own camera: ${clean(context.personaNote)}` : "",
+      context.initialLocation ? `The call opens in: ${clean(context.initialLocation)}.` : "",
+      context.initialOutfit ? `She starts the call wearing: ${clean(context.initialOutfit)}.` : "",
       "Recent messages (oldest first; the last ones are the current scene):",
       context.recent || "(none yet)",
       "Describe both camera views. Outfits must match the supplied outfits when given, and the persona never wears the character's outfit. Keep each field short.",
