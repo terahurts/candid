@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { DEFAULT_SETTINGS, PACKAGE_ID, normalizeWardrobe } from "./shared.js";
 import { briefBlock, directorPrompt } from "./prompts.js";
@@ -63,6 +64,40 @@ export async function activate(context) {
       });
     }
     return payload;
+  }
+
+  /** Delete frame files and session documents whose chat no longer exists. */
+  async function sweepSessions() {
+    const rows = await docs.list(PACKAGE_ID, PACKAGE_ID).catch(() => []);
+    for (const row of rows) {
+      const data = row.data || {};
+      const chatId = data.chatId || String(row.id).slice(DOC_PREFIX.length);
+      const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+      if (chat) {
+        const frames = { ...(data.frames || {}) };
+        let changed = false;
+        for (const side of ["character", "persona"]) {
+          const frame = frames[side];
+          if (!frame?.filePath) continue;
+          if (!existsSync(resolve(dataDir, "gallery", frame.filePath))) {
+            frames[side] = null;
+            changed = true;
+          }
+        }
+        if (changed) await saveSession(chatId, { ...data, frames }).catch(() => {});
+        continue;
+      }
+      for (const side of ["character", "persona"]) {
+        const filePath = data.frames?.[side]?.filePath;
+        if (!filePath) continue;
+        try {
+          images.remove(filePath);
+        } catch {
+          /* the gallery folder may already be gone with the chat */
+        }
+      }
+      await docs.remove(PACKAGE_ID, row.id, row.revision).catch(() => {});
+    }
   }
 
   const frameQueues = new Map();
@@ -405,9 +440,12 @@ export async function activate(context) {
     },
   });
 
+  // Housekeeping: drop frame files and sessions for chats that no longer exist.
+  void sweepSessions();
+
   return () => {};
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.27" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.28" };
 }

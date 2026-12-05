@@ -1108,9 +1108,28 @@ class CandidElement extends HTMLElement {
         method: "POST",
         body: JSON.stringify({ side: "character" }),
       });
+      await this.trimScreenshots(12);
       this.setStatus("Saved to the gallery.");
     } catch (error) {
       this.setStatus("Could not save the frame: " + error.message);
+    }
+  }
+
+  /** Keep the newest Candid stills and delete older copies through the gallery API. */
+  async trimScreenshots(keep = 12) {
+    try {
+      const rows = await api(`/api/gallery/${encodeURIComponent(this.state.chatId)}`);
+      const list = Array.isArray(rows) ? rows : rows.images || rows.items || [];
+      const mine = list
+        .filter((row) => row.provider === "candid")
+        .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+      for (const row of mine.slice(keep)) {
+        await api(`/api/gallery/${encodeURIComponent(row.id)}?chatId=${encodeURIComponent(this.state.chatId)}`, {
+          method: "DELETE",
+        });
+      }
+    } catch {
+      /* retention is best-effort; the still is already saved */
     }
   }
 

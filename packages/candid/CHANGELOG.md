@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.28
+
+- Retention: frame files and session documents for deleted chats are swept on activation.
+- Gallery: Candid stills are capped at the newest 12 per chat; older copies are deleted through the gallery API.
+- The director brief is cached until the chat or the look changes.
+
 ## 0.1.18
 
 - Save a still: camera button copies the current character frame into the chat gallery.
