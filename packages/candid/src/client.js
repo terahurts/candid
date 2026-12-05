@@ -238,6 +238,12 @@ class CandidElement extends HTMLElement {
             </section>
             <section class="col">
               <h3>Render</h3>
+              <label class="field">Chat connection
+                <select id="chat-connection"><option value="">Chat default</option></select>
+              </label>
+              <label class="field">Image connection
+                <select id="image-connection"><option value="">Chat default</option></select>
+              </label>
               <label class="field">Size
                 <select id="size"><option value="720">720p class</option><option value="1080">1080p class</option><option value="custom">Custom</option></select>
               </label>
@@ -296,6 +302,7 @@ class CandidElement extends HTMLElement {
       $("chat-status", this._overlay).textContent = data.chat?.connectionId ? "" : "";
       $("subtitle", this._overlay).textContent = this.cameraLabel(this.state.settings.herCamera);
       this.populateOutfits();
+      await this.loadConnections();
       this.fillForm();
       const messages = await api(`/api/chats/${encodeURIComponent(chatId)}/messages`).catch(() => []);
       this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
@@ -446,6 +453,8 @@ class CandidElement extends HTMLElement {
     $("size", this._overlay).value = s.size;
     $("refresh-every", this._overlay).value = String(s.refreshEvery || 0);
     $("style-profile", this._overlay).value = s.styleProfileId || "photorealistic";
+    $("image-connection", this._overlay).value = this.state.session?.imageConnectionId || "";
+    $("chat-connection", this._overlay).value = this.state.session?.conversationConnectionId || "";
     $("last-frame", this._overlay).checked = s.useLastFrame !== false;
     $("quick-framing", this._overlay).value = s.framing;
     this.populateOutfits();
@@ -496,13 +505,43 @@ class CandidElement extends HTMLElement {
     return next;
   }
 
+  async loadConnections() {
+    const rows = await api("/api/connections").catch(() => []);
+    const list = Array.isArray(rows) ? rows : rows.connections || rows.items || [];
+    const image = list.filter((c) => c.provider === "image_generation");
+    const chat = list.filter((c) => c.provider !== "image_generation");
+    const fill = (id, items, selected) => {
+      const select = $(id, this._overlay);
+      select.innerHTML = '<option value="">Chat default</option>';
+      for (const item of items) {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = item.name || item.model || item.id;
+        select.appendChild(option);
+      }
+      select.value = selected || "";
+    };
+    fill("image-connection", image, this.state.session?.imageConnectionId);
+    fill("chat-connection", chat, this.state.session?.conversationConnectionId);
+    this.state.connections = { image, chat };
+  }
+
   async saveSettings() {
-    const body = { settings: this.state.settings, imageConnectionId: this.state.context?.imageConnectionId || null };
+    const body = {
+      settings: this.state.settings,
+      imageConnectionId: $("image-connection", this._overlay).value || null,
+      conversationConnectionId: $("chat-connection", this._overlay).value || null,
+    };
     const res = await api(`/api/candid/settings/${encodeURIComponent(this.state.chatId)}`, {
       method: "POST",
       body: JSON.stringify(body),
     });
     this.state.session = res.session;
+    const context = await api(`/api/candid/context/${encodeURIComponent(this.state.chatId)}`).catch(() => null);
+    if (context) {
+      this.state.context = context;
+      this.setStatus(context.imageConnectionId ? "Ready." : "No image model set for this chat.");
+    }
     return res;
   }
 
@@ -840,7 +879,12 @@ class CandidElement extends HTMLElement {
       }
       this.state.streaming = false;
       this.showStreaming(false);
-      this.state.messages.push({ id: `local-reply-${Date.now()}`, role: "assistant", content: reply });
+      const clean = reply
+        .replace(/\[[a-z][a-z0-9_-]*:\{[^\r\n]*?\}\]/gi, "")
+        .replace(/\[video_frame\]/gi, "")
+        .replace(/[ \t]+\n/g, "\n")
+        .trim();
+      this.state.messages.push({ id: `local-reply-${Date.now()}`, role: "assistant", content: clean });
       this.renderMessages();
       await this.reloadMessages();
       this.setStatus("Sent.");

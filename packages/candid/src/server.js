@@ -149,7 +149,8 @@ export async function activate(context) {
 
   async function directorBrief(chatId, settings, character, persona, characterOutfit, personaOutfit) {
     const chat = await runtime.persistence.getChat(chatId);
-    const connectionId = settings.conversationConnectionId || chat?.connectionId || null;
+    const session = await getSession(chatId);
+    const connectionId = session.conversationConnectionId || settings.conversationConnectionId || chat?.connectionId || null;
     if (!connectionId) return null;
     const model = await runtime.languageModels.resolveForRequest({ chatConnectionId: connectionId });
     const recent = await recentMessages(chatId);
@@ -208,8 +209,8 @@ export async function activate(context) {
           persona: persona ? personaInfo(persona) : null,
           wardrobe: { character: characterWardrobe, persona: personaWardrobe },
           session,
-          imageConnectionId: chatMeta.imageGenConnectionId || session.imageConnectionId || null,
-          conversationConnectionId: chat.connectionId || session.conversationConnectionId || null,
+          imageConnectionId: session.imageConnectionId || chatMeta.imageGenConnectionId || null,
+          conversationConnectionId: session.conversationConnectionId || chat.connectionId || null,
         });
       });
 
@@ -386,5 +387,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.18" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.19" };
 }
