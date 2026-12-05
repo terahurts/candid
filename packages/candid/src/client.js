@@ -130,7 +130,10 @@ class CandidElement extends HTMLElement {
         #candid-overlay .foot button, #candid-overlay .foot select { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.8); color: #fff; }
         #candid-overlay .chat { width: 390px; flex: 0 0 390px; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #0f0f16; border-left: 1px solid rgba(255,255,255,.08); }
         #candid-overlay .chat-head { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
-        #candid-overlay .transcript { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+        #candid-overlay .transcript { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+        #candid-overlay .transcript::-webkit-scrollbar { width: 5px; }
+        #candid-overlay .transcript::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 5px; }
+        #candid-overlay .transcript::-webkit-scrollbar-track { background: transparent; }
         #candid-overlay .msg { align-self: flex-start; max-width: 88%; padding: 9px 12px; border-radius: 14px; background: rgba(255,255,255,.06); font-size: 14px; line-height: 1.4; white-space: pre-wrap; }
         #candid-overlay .msg.user { align-self: flex-end; background: rgba(99,102,241,.32); }
         #candid-overlay .msg .name { display: block; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: rgba(255,255,255,.55); margin-bottom: 3px; text-transform: uppercase; }
@@ -150,7 +153,10 @@ class CandidElement extends HTMLElement {
         #candid-overlay .stop { height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #334155; color: #fff; font-weight: 700; }
         #candid-overlay .setup { position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(0,0,0,.72); overflow-y: auto; }
         #candid-overlay .setup.show { display: flex; }
-        #candid-overlay .setup-card { position: relative; width: min(780px, 100%); max-height: 92vh; overflow-y: auto; background: #14141c; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 22px; }
+        #candid-overlay .setup-card { position: relative; width: min(780px, 100%); max-height: 92vh; overflow-y: auto; background: #14141c; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 22px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+        #candid-overlay .setup-card::-webkit-scrollbar { width: 5px; }
+        #candid-overlay .setup-card::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 5px; }
+        #candid-overlay .setup-card::-webkit-scrollbar-track { background: transparent; }
         #candid-overlay .setup-close { position: absolute; top: 12px; right: 12px; height: 34px; width: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: #e2e8f0; font-size: 18px; line-height: 1; cursor: pointer; }
         #candid-overlay .setup-close:hover { background: rgba(255,255,255,.12); }
         #candid-overlay .setup-card h2 { margin: 0 0 4px; font-size: 20px; }
@@ -178,13 +184,14 @@ class CandidElement extends HTMLElement {
           #candid-overlay .main { flex-direction: column; }
           #candid-overlay .video { flex: 0 0 40%; min-height: 180px; }
           #candid-overlay .chat { width: 100%; flex: 1 1 0; min-height: 0; border-left: 0; border-top: 1px solid rgba(255,255,255,.08); }
-          #candid-overlay .pip { width: 88px; height: 110px; right: 10px; bottom: 62px; border-radius: 12px; }
+          #candid-overlay .pip { width: 80px; height: 100px; right: 10px; bottom: 78px; border-radius: 12px; }
           #candid-overlay .foot { gap: 6px; padding: 8px 10px 10px; font-size: 11px; }
           #candid-overlay .foot button, #candid-overlay .foot select { height: 34px; padding: 0 9px; }
           #candid-overlay #status { flex: 1 1 100%; min-height: 14px; }
           #candid-overlay .transcript { padding: 10px; }
           #candid-overlay .msg { max-width: 92%; }
           #candid-overlay .msg-actions { opacity: .7; }
+          #candid-overlay .msg-actions .icon-btn { width: 28px; height: 26px; }
           #candid-overlay .composer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
           #candid-overlay .composer textarea { font-size: 16px; }
           #candid-overlay .setup { padding: 0; align-items: stretch; }
