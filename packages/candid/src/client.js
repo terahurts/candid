@@ -130,7 +130,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .frame-box.ready { display: block; }
         #candid-overlay #char-img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .35s; user-select: none; -webkit-user-drag: none; }
         #candid-overlay #char-img.ready { opacity: 1; }
-        #candid-overlay .frame-handle { position: absolute; right: 12px; bottom: 78px; z-index: 6; width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(255,255,255,.55); background: rgba(10,10,16,.7); color: #fff; cursor: nwse-resize; display: none; align-items: center; justify-content: center; touch-action: none; }
+        #candid-overlay .frame-handle { position: absolute; left: 12px; bottom: 78px; z-index: 6; width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(255,255,255,.55); background: rgba(10,10,16,.7); color: #fff; cursor: nesw-resize; display: none; align-items: center; justify-content: center; touch-action: none; }
         #candid-overlay .frame-handle.show { display: flex; }
         #candid-overlay .frame-handle::after { content: "⤡"; font-size: 13px; line-height: 1; }
         #candid-overlay .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); }
