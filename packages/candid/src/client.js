@@ -978,19 +978,46 @@ class CandidElement extends HTMLElement {
     }
   }
 
+  /** `=...=` on a line of its own is an instruction for one persona render. */
+  parseInstruction(text) {
+    const found = [];
+    const kept = String(text || "")
+      .split("\n")
+      .map((line) => {
+        const match = line.match(/^\s*=([^=\n]+)=\s*$/);
+        if (!match) return line;
+        const inner = match[1].trim();
+        if (inner) found.push(inner);
+        return inner;
+      });
+    return { text: kept.join("\n").trim(), instruction: found.join("; ") };
+  }
+
+  async quickUserFrame(instruction) {
+    if (!this.state.context?.imageConnectionId) return;
+    try {
+      await this.renderUser(this.state.session?.brief || null, instruction);
+      this.setStatus("Your frame updated.");
+    } catch (error) {
+      this.setStatus("Your frame failed: " + error.message);
+    }
+  }
+
   async send() {
     const input = $("input", this._overlay);
     const text = input.value.trim();
     if (!text || this.state.streaming) return;
+    const parsed = this.parseInstruction(text);
+    const outgoing = parsed.text || text;
     input.value = "";
     this.state.streaming = true;
     this.showStreaming(true);
-    this.state.messages.push({ id: `local-${Date.now()}`, role: "user", content: text });
+    this.state.messages.push({ id: `local-${Date.now()}`, role: "user", content: outgoing });
     this.renderMessages();
     try {
       const body = {
         chatId: this.state.chatId,
-        userMessage: text,
+        userMessage: outgoing,
         streaming: true,
         // A live call means she is present, so skip the "busy at work" presence delay.
         skipPresenceDelay: true,
@@ -1020,6 +1047,7 @@ class CandidElement extends HTMLElement {
         }
         throw new Error(`HTTP ${res.status}${detail ? ": " + detail : ""}`);
       }
+      if (parsed.instruction) void this.quickUserFrame(parsed.instruction);
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -1371,7 +1399,7 @@ class CandidElement extends HTMLElement {
     this.setFrames();
   }
 
-  async renderUser(brief) {
+  async renderUser(brief, instruction = "") {
     const info = this.resolveSideInfo("user");
     if (!info) return;
     const s = this.state.settings;
@@ -1387,7 +1415,8 @@ class CandidElement extends HTMLElement {
     if (s.useLastFrame && this.state.userSrc) refs.push(await this.shrink(this.state.userSrc, 512));
     const briefOutfit = brief?.persona?.outfit || "";
     const finalOutfit = outfit.text || briefOutfit;
-    const prompt = personaPrompt(info, s, finalOutfit, outfit.allowGuess, this.styleTags(), brief?.persona);
+    const basePrompt = personaPrompt(info, s, finalOutfit, outfit.allowGuess, this.styleTags(), brief?.persona);
+    const prompt = instruction ? `${basePrompt} Right now: ${instruction}.` : basePrompt;
     this.setStatus("Drawing " + info.name + "...");
     const res = await api("/api/characters/avatar-generation", {
       method: "POST",
