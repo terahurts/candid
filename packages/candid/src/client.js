@@ -89,7 +89,7 @@ class CandidElement extends HTMLElement {
       position: "fixed",
       right: "16px",
       bottom: "96px",
-      zIndex: "2147482000",
+      zIndex: "9989",
       padding: "10px 14px",
       borderRadius: "999px",
       border: "1px solid rgba(255,255,255,.22)",
