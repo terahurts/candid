@@ -1,5 +1,17 @@
 # TODO
 
+## Group calls
+
+- [ ] Decide whether to support group chats at all. If yes: at most five participants including the user; each extra participant drops every character frame to 1/5 resolution, with an option to keep one participant at full size (Zoom/Teams style); frames refresh on that participant's turn rather than all at once.
+
+## References
+
+- [ ] When a triggered lorebook entry carries an image, send that image as a reference for the frame render.
+
+## Layout
+
+- [ ] Let the user choose the chat panel on the left or right in desktop mode.
+
 ## Call view
 
 - [x] Draw the character frame at its native resolution, with a drag grip that resizes the whole image element as a unit. Native unless the frame would not fit the call pane, then it starts fitted; the grip scales from 0.1x to 3x, so 1:1 is reachable. No crop or pan.
