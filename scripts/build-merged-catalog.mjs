@@ -32,17 +32,35 @@ const merged = {
   generatedAt: new Date().toISOString(),
   packages,
 };
-await writeFile(resolve(root, "merged-catalog.json"), JSON.stringify(merged, null, 2) + "\n");
+const existing = await fetchIfExists(resolve(root, "merged-catalog.json"));
+const unchanged =
+  existing &&
+  JSON.stringify(existing.packages) === JSON.stringify(packages) &&
+  (existing.schemaVersion ?? 1) === (merged.schemaVersion ?? 1);
 
-console.log(
-  JSON.stringify(
-    {
-      official: official.packages.length,
-      merged: packages.length,
-      candid: candid.manifest.version,
-      file: resolve(root, "merged-catalog.json"),
-    },
-    null,
-    2,
-  ),
-);
+if (unchanged) {
+  console.log(JSON.stringify({ merged: packages.length, changed: false, file: resolve(root, "merged-catalog.json") }, null, 2));
+} else {
+  await writeFile(resolve(root, "merged-catalog.json"), JSON.stringify(merged, null, 2) + "\n");
+  console.log(
+    JSON.stringify(
+      {
+        official: official.packages.length,
+        merged: packages.length,
+        candid: candid.manifest.version,
+        changed: true,
+        file: resolve(root, "merged-catalog.json"),
+      },
+      null,
+      2,
+    ),
+  );
+}
+
+async function fetchIfExists(path) {
+  try {
+    return JSON.parse(await readFile(path, "utf8"));
+  } catch {
+    return null;
+  }
+}
