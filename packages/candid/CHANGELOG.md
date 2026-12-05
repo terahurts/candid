@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.18
+
+- Save a still: camera button copies the current character frame into the chat gallery.
+- The character can request a new frame with the `video_frame` command; the surface consumes the request after the reply and redraws her side.
+- Swipe controls match Conversation mode: chevrons walk the swipes, the last chevron generates a new one, ArrowLeft/ArrowRight do the same, and edit/delete/regenerate use the same icons.
+- Published as an install catalog from a public repository.
+
 ## 0.1.0
 
 - Initial package source: manifest, agent, session document, prompt context, frame routes and the Candid surface scaffold.

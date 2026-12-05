@@ -320,6 +320,14 @@ export async function activate(context) {
         return reply.send({ gallery: row || { filePath: copyPath } });
       });
 
+      router.post("/frame-request/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const session = await getSession(chatId);
+        if (!session.pendingFrameRequest) return reply.send({ pending: false });
+        await saveSession(chatId, { ...session, pendingFrameRequest: false });
+        return reply.send({ pending: true });
+      });
+
       router.post("/settings/:chatId", async (req, reply) => {
         const { chatId } = req.params;
         const session = await getSession(chatId);
@@ -378,5 +386,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.17" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.18" };
 }

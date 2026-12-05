@@ -111,6 +111,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .live { color: #fb7185; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
         #candid-overlay .sub { color: #94a3b8; font-size: 12px; }
         #candid-overlay .actions { display: flex; gap: 8px; }
+        #candid-overlay .actions .icon svg { width: 15px; height: 15px; display: block; }
         #candid-overlay .icon { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: #e2e8f0; cursor: pointer; }
         #candid-overlay .main { position: absolute; inset: 56px 0 0 0; display: flex; min-height: 0; }
         #candid-overlay .video { position: relative; flex: 1; min-width: 0; background: #05050a; overflow: hidden; }
@@ -166,7 +167,7 @@ class CandidElement extends HTMLElement {
       </style>
       <div class="top">
         <div class="who"><span class="live">&#9679; LIVE</span><span id="title">Candid</span><span class="sub" id="subtitle"></span></div>
-        <div class="actions"><button class="icon" id="settings">Settings</button><button class="icon" id="reset">Reset</button><button class="icon" id="close">&#215;</button></div>
+        <div class="actions"><button class="icon" id="screenshot" title="Save her frame to the gallery" aria-label="Save her frame to the gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"></path><circle cx="12" cy="13" r="3"></circle></svg></button><button class="icon" id="settings">Settings</button><button class="icon" id="reset">Reset</button><button class="icon" id="close">&#215;</button></div>
       </div>
       <div class="main">
         <section class="video">
@@ -300,6 +301,7 @@ class CandidElement extends HTMLElement {
       this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
       this.renderMessages();
       this.setFrames();
+      void this.checkFrameRequest();
       if (!data.session?.setupDone) this.state.setupOpen = !this.state.frames.character;
       this.showSetup(this.state.setupOpen);
       this.setStatus(data.imageConnectionId ? "Ready." : "No image model set for this chat.");
@@ -369,6 +371,7 @@ class CandidElement extends HTMLElement {
     };
     document.addEventListener("keydown", this._onKeyDown);
     $("reset", this._overlay).addEventListener("click", () => this.reset());
+    $("screenshot", this._overlay).addEventListener("click", () => this.screenshot());
     $("refresh", this._overlay).addEventListener("click", () => this.refresh("both"));
     $("refresh-char", this._overlay).addEventListener("click", () => this.refresh("char"));
     $("refresh-user", this._overlay).addEventListener("click", () => this.refresh("user"));
@@ -889,6 +892,38 @@ class CandidElement extends HTMLElement {
     this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
     this.renderMessages();
     HOST?.queryClient?.invalidateQueries?.({ queryKey: ["chats", "messages", this.state.chatId] });
+    // The character can ask for a new angle with a conversation command; pick
+    // the request up as soon as the reply that carried it has landed.
+    void this.checkFrameRequest();
+  }
+
+  async checkFrameRequest() {
+    if (!this.state.chatId || this.state.busy || this.state.streaming) return;
+    try {
+      const result = await api(`/api/candid/frame-request/${encodeURIComponent(this.state.chatId)}`, {
+        method: "POST",
+        body: "{}",
+      });
+      if (!result?.pending) return;
+      this.setStatus("She asked for a new frame...");
+      if (!this.state.setupOpen) await this.refresh("char");
+    } catch {
+      /* the call keeps working if the check fails */
+    }
+  }
+
+  async screenshot() {
+    if (!this.state.chatId) return;
+    this.setStatus("Saving her frame...");
+    try {
+      await api(`/api/candid/screenshot/${encodeURIComponent(this.state.chatId)}`, {
+        method: "POST",
+        body: JSON.stringify({ side: "character" }),
+      });
+      this.setStatus("Saved to the gallery.");
+    } catch (error) {
+      this.setStatus("Could not save the frame: " + error.message);
+    }
   }
 
   maybeCadence() {
