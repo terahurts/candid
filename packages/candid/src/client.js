@@ -176,8 +176,8 @@ class CandidElement extends HTMLElement {
           #candid-overlay .actions { flex: 0 0 auto; gap: 6px; }
           #candid-overlay .icon { height: 40px; padding: 0 9px; }
           #candid-overlay .main { flex-direction: column; }
-          #candid-overlay .video { flex: 0 0 38vh; min-height: 200px; }
-          #candid-overlay .chat { width: 100%; flex: 1 1 auto; min-height: 0; border-left: 0; border-top: 1px solid rgba(255,255,255,.08); }
+          #candid-overlay .video { flex: 0 0 40%; min-height: 180px; }
+          #candid-overlay .chat { width: 100%; flex: 1 1 0; min-height: 0; border-left: 0; border-top: 1px solid rgba(255,255,255,.08); }
           #candid-overlay .pip { width: 88px; height: 110px; right: 10px; bottom: 62px; border-radius: 12px; }
           #candid-overlay .foot { gap: 6px; padding: 8px 10px 10px; font-size: 11px; }
           #candid-overlay .foot button, #candid-overlay .foot select { height: 34px; padding: 0 9px; }
@@ -420,8 +420,10 @@ class CandidElement extends HTMLElement {
     // keyboard does not push the composer out of reach.
     this._onViewport = () => {
       if (!this._overlay) return;
-      const height = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-      this._overlay.style.height = `${Math.round(height)}px`;
+      const vv = window.visualViewport;
+      // Only shrink for an on-screen keyboard; otherwise let 100dvh own the height.
+      const keyboard = Boolean(vv && vv.height < window.innerHeight - 80);
+      this._overlay.style.height = keyboard ? `${Math.round(vv.height)}px` : "";
     };
     this._onViewport();
     if (window.visualViewport) window.visualViewport.addEventListener("resize", this._onViewport);
