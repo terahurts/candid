@@ -168,6 +168,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .hint { font-size: 11px; line-height: 1.35; color: #94a3b8; margin: 4px 0 0; }
         #candid-overlay .check { display: flex; gap: 7px; align-items: center; font-size: 12px; color: #cbd5e1; margin: 8px 0; }
         #candid-overlay .setup-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); }
+        #candid-overlay .setup-buttons { display: flex; gap: 8px; }
         #candid-overlay .primary { padding: 10px 16px; border: 0; border-radius: 10px; background: #f43f5e; color: #fff; font-weight: 700; cursor: pointer; }
         #candid-overlay .ghost { padding: 9px 14px; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; background: transparent; color: #e2e8f0; cursor: pointer; }
         #candid-overlay .preview { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; padding: 20px; }
@@ -198,11 +199,19 @@ class CandidElement extends HTMLElement {
           #candid-overlay .setup-card { width: 100%; max-height: 100dvh; border-radius: 0; border: 0; padding: 16px 14px 0; }
           #candid-overlay .grid { grid-template-columns: 1fr; gap: 14px; }
           #candid-overlay .field select, #candid-overlay .field input, #candid-overlay .field textarea { font-size: 16px; }
-          #candid-overlay .setup-actions { position: sticky; bottom: 0; flex-direction: column; align-items: stretch; margin: 14px -14px 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: #14141c; border-top: 1px solid rgba(255,255,255,.1); }
-          #candid-overlay .setup-actions > div { display: flex; flex-direction: column; gap: 8px; }
-          #candid-overlay .setup-actions button { width: 100%; min-height: 44px; }
+          #candid-overlay .setup-actions { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); align-items: stretch; gap: 8px; margin: 14px -14px 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: #14141c; border-top: 1px solid rgba(255,255,255,.1); }
+          #candid-overlay .setup-actions .setup-buttons { display: contents; }
+          #candid-overlay #defaults { order: 1; }
+          #candid-overlay #preview { order: 2; }
+          #candid-overlay #setup-cancel { order: 3; }
+          #candid-overlay #start { order: 4; grid-column: 1 / -1; }
+          #candid-overlay .setup-actions button { width: 100%; min-height: 44px; font-size: 12px; }
+          #candid-overlay #start { font-size: 14px; }
           #candid-overlay .preview { padding: 0; }
           #candid-overlay .preview-card { width: 100%; max-height: 100dvh; border-radius: 0; }
+        }
+        @media (max-height: 480px) and (orientation: landscape) {
+          #candid-overlay .pip { width: 96px; height: 120px; bottom: 56px; }
         }
         @media (max-width: 820px) and (orientation: landscape) {
           #candid-overlay .main { flex-direction: row; }
@@ -305,7 +314,7 @@ class CandidElement extends HTMLElement {
           </div>
           <div class="setup-actions">
             <button class="ghost" id="defaults">Use defaults</button>
-            <div style="display:flex;gap:8px"><button class="ghost" id="preview">Preview prompts</button><button class="ghost" id="setup-cancel">Cancel</button><button class="primary" id="start">Start call</button></div>
+            <div class="setup-buttons"><button class="ghost" id="preview">Preview prompts</button><button class="ghost" id="setup-cancel">Cancel</button><button class="primary" id="start">Start call</button></div>
           </div>
         </div>
       </div>
