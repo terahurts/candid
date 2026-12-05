@@ -40,7 +40,24 @@ MARINARA_ENGINE_ROOT=/path/to/Marinara-Engine node packages/candid/publish.mjs
 ```
 
 That writes `artifacts/candid-<version>.zip` and rewrites `catalog.json` with the
-new version, hash and raw URL. Commit both.
+new version, hash and raw URL. Then refresh the merged catalog:
+
+```sh
+node scripts/build-merged-catalog.mjs
+```
+
+`merged-catalog.json` is the official Agents catalog plus the Candid entry, so an
+install can point at one URL and still see everything else. Re-run it when the
+official catalog changes. Commit the artifact, `catalog.json` and
+`merged-catalog.json` together.
+
+The merged catalog lives at
+
+```
+https://raw.githubusercontent.com/terahurts/candid/main/merged-catalog.json
+```
+
+and is what the Engine's `MARINARA_AGENT_CATALOG_URL` should point at.
 
 ## Notes
 
