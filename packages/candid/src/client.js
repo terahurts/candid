@@ -819,12 +819,20 @@ class CandidElement extends HTMLElement {
     this.state.messages.push({ id: `local-${Date.now()}`, role: "user", content: text });
     this.renderMessages();
     try {
+      const body = {
+        chatId: this.state.chatId,
+        userMessage: text,
+        streaming: true,
+        // A live call means she is present, so skip the "busy at work" presence delay.
+        skipPresenceDelay: true,
+      };
+      // The chat picker overrides the chat's own connection for replies.
+      if (this.state.session?.conversationConnectionId) body.connectionId = this.state.session.conversationConnectionId;
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
         credentials: "include",
-        // A live call means she is present, so skip the "busy at work" presence delay.
-        body: JSON.stringify({ chatId: this.state.chatId, userMessage: text, streaming: true, skipPresenceDelay: true }),
+        body: JSON.stringify(body),
       });
       if (res.status === 409) {
         // The Engine already has a turn running for this chat; wait for its saved reply.
