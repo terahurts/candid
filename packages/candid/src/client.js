@@ -1,0 +1,1185 @@
+import {
+  DEFAULT_SETTINGS,
+  appearanceText,
+  personaLook,
+  resolveOutfit,
+  stripTags,
+} from "./shared.js";
+import { characterPrompt, negativeForCharacter, personaPrompt, sizeForCharacter } from "./prompts.js";
+
+const HOST = globalThis.__MARINARA_HOST__;
+const CSRF = { "x-marinara-csrf": "1" };
+
+async function api(path, init = {}) {
+  const method = (init.method || "GET").toUpperCase();
+  const headers = { ...(init.headers || {}) };
+  if (method !== "GET" && method !== "HEAD") Object.assign(headers, CSRF);
+  if (typeof init.body === "string" && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { credentials: "include", ...init, method, headers });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      detail = body.error || body.message || detail;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(`${res.status} ${detail}`);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+const $ = (id, root) => root.querySelector("#" + id);
+const esc = (value) => String(value || "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+
+const normWords = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+class CandidElement extends HTMLElement {
+  set view(value) {
+    this._view = value;
+    if (this.isConnected) this.mountLauncher();
+  }
+
+  set capabilityProps(value) {
+    this._props = value || {};
+    if (this.isConnected) this.mountLauncher();
+  }
+
+  connectedCallback() {
+    this.style.display = "block";
+    this.mountLauncher();
+  }
+
+  disconnectedCallback() {
+    // The Engine remounts this surface on chat updates; the launcher belongs to
+    // this element, the call overlay is a singleton on the body and stays open.
+    if (this._onKeyDown) {
+      document.removeEventListener("keydown", this._onKeyDown);
+      this._onKeyDown = null;
+    }
+    this._launcher?.remove();
+    this._launcher = null;
+  }
+
+  mountLauncher() {
+    if (!this._props?.chatId) return;
+    this._launcher?.remove();
+    const button = document.createElement("button");
+    button.id = "candid-launcher";
+    button.type = "button";
+    button.title = "Open the Candid video call";
+    button.textContent = "Candid";
+    Object.assign(button.style, {
+      position: "fixed",
+      right: "16px",
+      bottom: "96px",
+      zIndex: "2147482000",
+      padding: "10px 14px",
+      borderRadius: "999px",
+      border: "1px solid rgba(255,255,255,.22)",
+      background: "rgba(14,14,20,.92)",
+      color: "#fff",
+      font: "600 13px/1 system-ui, sans-serif",
+      cursor: "pointer",
+      boxShadow: "0 8px 30px rgba(0,0,0,.35)",
+    });
+    button.addEventListener("click", () => this.open());
+    document.body.appendChild(button);
+    this._launcher = button;
+  }
+
+  async open() {
+    if (this._overlay) {
+      this._overlay.style.display = "block";
+      return;
+    }
+    const stale = document.getElementById("candid-overlay");
+    if (stale) stale.remove();
+    this._overlay = document.createElement("div");
+    this._overlay.id = "candid-overlay";
+    this._overlay.innerHTML = `
+      <style>
+        #candid-overlay { position: fixed; inset: 0; z-index: 2147483000; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; }
+        #candid-overlay .top { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: #0b0b12; border-bottom: 1px solid rgba(255,255,255,.08); }
+        #candid-overlay .who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+        #candid-overlay .live { color: #fb7185; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+        #candid-overlay .sub { color: #94a3b8; font-size: 12px; }
+        #candid-overlay .actions { display: flex; gap: 8px; }
+        #candid-overlay .icon { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: #e2e8f0; cursor: pointer; }
+        #candid-overlay .main { position: absolute; inset: 56px 0 0 0; display: flex; min-height: 0; }
+        #candid-overlay .video { position: relative; flex: 1; min-width: 0; background: #05050a; overflow: hidden; }
+        #candid-overlay #char-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .35s; }
+        #candid-overlay #char-img.ready { opacity: 1; }
+        #candid-overlay .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); }
+        #candid-overlay .pip { position: absolute; right: 16px; bottom: 70px; width: 160px; height: 200px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #15151f; }
+        #candid-overlay .pip img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        #candid-overlay .pip img.ready { display: block; }
+        #candid-overlay .foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: linear-gradient(to top, rgba(0,0,0,.85), transparent); font-size: 12px; }
+        #candid-overlay .foot button, #candid-overlay .foot select { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.8); color: #fff; }
+        #candid-overlay .chat { width: 390px; flex: 0 0 390px; display: flex; flex-direction: column; background: #0f0f16; border-left: 1px solid rgba(255,255,255,.08); }
+        #candid-overlay .chat-head { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
+        #candid-overlay .transcript { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+        #candid-overlay .msg { align-self: flex-start; max-width: 88%; padding: 9px 12px; border-radius: 14px; background: rgba(255,255,255,.06); font-size: 14px; line-height: 1.4; white-space: pre-wrap; }
+        #candid-overlay .msg.user { align-self: flex-end; background: rgba(99,102,241,.32); }
+        #candid-overlay .msg .name { display: block; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: rgba(255,255,255,.55); margin-bottom: 3px; text-transform: uppercase; }
+        #candid-overlay .msg .body { display: block; }
+        #candid-overlay .msg-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; opacity: .4; transition: opacity .15s; }
+        #candid-overlay .msg:hover .msg-actions { opacity: 1; }
+        #candid-overlay .msg-actions button { height: 22px; padding: 0 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.25); color: #cbd5e1; font: 600 10px/1 system-ui, sans-serif; cursor: pointer; }
+        #candid-overlay .msg-actions button:hover { background: rgba(255,255,255,.12); }
+        #candid-overlay .msg-actions button:disabled { opacity: .35; cursor: default; }
+        #candid-overlay .msg-actions .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; padding: 0; }
+        #candid-overlay .msg-actions .icon-btn svg { width: 14px; height: 14px; }
+        #candid-overlay .swipe-label { font-size: 10px; color: rgba(255,255,255,.6); }
+        #candid-overlay .msg-edit { width: 100%; min-height: 56px; margin-top: 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #14141c; color: #fff; padding: 8px; font: 13px/1.4 system-ui, sans-serif; resize: vertical; }
+        #candid-overlay .composer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid rgba(255,255,255,.08); background: #0b0b12; }
+        #candid-overlay .composer textarea { flex: 1; min-height: 44px; max-height: 120px; resize: none; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: #14141c; color: #fff; padding: 11px 12px; font: 14px/1.4 system-ui, sans-serif; }
+        #candid-overlay .send { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #f43f5e; color: #fff; font-weight: 700; }
+        #candid-overlay .stop { height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #334155; color: #fff; font-weight: 700; }
+        #candid-overlay .setup { position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(0,0,0,.72); overflow-y: auto; }
+        #candid-overlay .setup.show { display: flex; }
+        #candid-overlay .setup-card { position: relative; width: min(780px, 100%); max-height: 92vh; overflow-y: auto; background: #14141c; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 22px; }
+        #candid-overlay .setup-close { position: absolute; top: 12px; right: 12px; height: 34px; width: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: #e2e8f0; font-size: 18px; line-height: 1; cursor: pointer; }
+        #candid-overlay .setup-close:hover { background: rgba(255,255,255,.12); }
+        #candid-overlay .setup-card h2 { margin: 0 0 4px; font-size: 20px; }
+        #candid-overlay .setup-sub { margin: 0 0 18px; color: #94a3b8; font-size: 13px; }
+        #candid-overlay .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+        #candid-overlay .col h3 { margin: 0 0 10px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #fb7185; }
+        #candid-overlay .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; font-size: 12px; color: #cbd5e1; }
+        #candid-overlay .field select, #candid-overlay .field input, #candid-overlay .field textarea { width: 100%; box-sizing: border-box; background: #0b0b12; color: #f8fafc; border: 1px solid rgba(255,255,255,.14); border-radius: 9px; padding: 8px 9px; font: 13px/1.35 system-ui, sans-serif; }
+        #candid-overlay .hint { font-size: 11px; line-height: 1.35; color: #94a3b8; margin: 4px 0 0; }
+        #candid-overlay .check { display: flex; gap: 7px; align-items: center; font-size: 12px; color: #cbd5e1; margin: 8px 0; }
+        #candid-overlay .setup-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); }
+        #candid-overlay .primary { padding: 10px 16px; border: 0; border-radius: 10px; background: #f43f5e; color: #fff; font-weight: 700; cursor: pointer; }
+        #candid-overlay .ghost { padding: 9px 14px; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; background: transparent; color: #e2e8f0; cursor: pointer; }
+        #candid-overlay .preview { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; padding: 20px; }
+        #candid-overlay .preview.show { display: flex; }
+        #candid-overlay .preview-card { width: min(900px, 100%); max-height: 88vh; overflow-y: auto; background: #14141c; border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 18px; }
+        #candid-overlay .preview-card pre { white-space: pre-wrap; font: 12px/1.5 ui-monospace, monospace; color: #cbd5e1; }
+        @media (max-width: 820px) { #candid-overlay .main { flex-direction: column; } #candid-overlay .video { flex: 0 0 46vh; } #candid-overlay .chat { width: 100%; flex: 1; border-left: 0; border-top: 1px solid rgba(255,255,255,.08); } #candid-overlay .pip { width: 104px; height: 130px; } #candid-overlay .grid { grid-template-columns: 1fr; } }
+      </style>
+      <div class="top">
+        <div class="who"><span class="live">&#9679; LIVE</span><span id="title">Candid</span><span class="sub" id="subtitle"></span></div>
+        <div class="actions"><button class="icon" id="settings">Settings</button><button class="icon" id="reset">Reset</button><button class="icon" id="close">&#215;</button></div>
+      </div>
+      <div class="main">
+        <section class="video">
+          <img id="char-img" alt="" />
+          <div class="empty" id="char-empty">Connecting camera...</div>
+          <div class="pip"><img id="user-img" alt="" /><div class="empty" id="user-empty">You</div></div>
+          <div class="foot">
+            <button id="refresh">Refresh both</button>
+            <button id="refresh-char" title="Refresh her frame">Her</button>
+            <button id="refresh-user" title="Refresh your frame">You</button>
+            <button id="refresh-cancel" title="Cancel the current refresh" style="display:none">Cancel</button>
+            <select id="quick-framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom...</option></select>
+            <span id="status">Ready.</span>
+          </div>
+        </section>
+        <aside class="chat">
+          <div class="chat-head"><span id="chat-name">Candid</span><span class="sub" id="chat-status"></span></div>
+          <div class="transcript" id="transcript"></div>
+          <div class="composer"><textarea id="input" rows="1" placeholder="Say something..."></textarea><button class="stop" id="stop" style="display:none">Stop</button><button class="send" id="send">Send</button></div>
+        </aside>
+      </div>
+      <div class="setup" id="setup">
+        <div class="setup-card">
+          <button class="setup-close" id="setup-close" type="button" aria-label="Close settings">×</button>
+          <h2 id="setup-title">Start a Candid call</h2>
+          <p class="setup-sub">Camera, framing, outfit and your look. Stored for this chat, never written to a card.</p>
+          <div class="grid">
+            <section class="col">
+              <h3>Her side</h3>
+              <label class="field">Her camera
+                <select id="her-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped">Phone, propped</option><option value="phone-handheld">Phone, handheld</option></select>
+              </label>
+              <label class="field">Character image
+                <select id="her-ref"><option value="sheet">Character sheet (avatar fallback)</option><option value="avatar">Avatar</option><option value="off">Off</option></select>
+              </label>
+              <label class="field">Appearance
+                <select id="her-appearance"><option value="auto">Auto (override, else appearance)</option><option value="override">Override</option><option value="base">Appearance</option><option value="off">Off</option></select>
+              </label>
+              <label class="field">Her outfit
+                <select id="her-outfit"></select>
+              </label>
+              <label class="field">Framing
+                <select id="framing"><option value="auto">Auto</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
+              </label>
+              <label class="field" id="custom-wrap" style="display:none">Custom framing
+                <input id="custom-framing" maxlength="300" placeholder="e.g. below the waist" />
+              </label>
+            </section>
+            <section class="col">
+              <h3>Your side</h3>
+              <label class="field">Your camera
+                <select id="your-camera"><option value="laptop">Laptop webcam</option><option value="phone">Phone</option></select>
+              </label>
+              <label class="field">Your image
+                <select id="your-ref"><option value="sheet">Sheet (avatar fallback)</option><option value="avatar">Avatar</option><option value="off">Off</option></select>
+              </label>
+              <label class="field">Appearance
+                <select id="your-appearance"><option value="auto">Auto (override, else appearance)</option><option value="override">Override</option><option value="base">Appearance</option><option value="off">Off</option></select>
+              </label>
+              <label class="field">Your outfit
+                <select id="your-outfit"></select>
+              </label>
+              <label class="field">Your look
+                <textarea id="look" maxlength="1200" placeholder="Optional extras or a custom outfit."></textarea>
+              </label>
+              <p class="hint">Clothing words here override the wardrobe outfit; other text adds detail.</p>
+              <label class="check"><input type="checkbox" id="last-frame" checked /> Use previous frames as references</label>
+            </section>
+            <section class="col">
+              <h3>Render</h3>
+              <label class="field">Size
+                <select id="size"><option value="720">720p class</option><option value="1080">1080p class</option><option value="custom">Custom</option></select>
+              </label>
+              <label class="field">Refresh
+                <select id="refresh-every"><option value="0">Manual</option><option value="2">Every 2 replies</option><option value="3">Every 3 replies</option><option value="5">Every 5 replies</option></select>
+              </label>
+              <label class="field">Image style
+                <select id="style-profile"><option value="photorealistic">Photorealistic</option><option value="cinematic">Cinematic</option><option value="anime">Anime</option><option value="digital-painting">Digital Painting</option></select>
+              </label>
+              <label class="check"><input type="checkbox" id="remember" checked /> Remember for this chat</label>
+              <p class="hint">Auto uses the wardrobe default, then the first item. No outfit uses the card as written.</p>
+            </section>
+          </div>
+          <div class="setup-actions">
+            <button class="ghost" id="defaults">Use defaults</button>
+            <div style="display:flex;gap:8px"><button class="ghost" id="preview">Preview prompts</button><button class="ghost" id="setup-cancel">Cancel</button><button class="primary" id="start">Start call</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="preview" id="preview-panel"><div class="preview-card"><h2>Prompt preview</h2><pre id="preview-text"></pre><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" id="preview-close">Close</button></div></div></div>
+    `;
+    document.body.appendChild(this._overlay);
+
+    this.state = {
+      chatId: this._props.chatId,
+      context: null,
+      session: null,
+      settings: { ...DEFAULT_SETTINGS },
+      messages: [],
+      streaming: false,
+      busy: false,
+      frames: { character: null, persona: null },
+      charSrc: null,
+      userSrc: null,
+      setupOpen: true,
+      previewOpen: false,
+      lastAssistantCount: 0,
+    };
+
+    this.bind();
+    await this.load();
+  }
+
+  async load() {
+    const { chatId } = this.state;
+    try {
+      const data = await api(`/api/candid/context/${encodeURIComponent(chatId)}`);
+      this.state.context = data;
+      this.state.session = data.session;
+      this.state.settings = { ...DEFAULT_SETTINGS, ...(data.session.settings || {}) };
+      this.state.frames = data.session.frames || { character: null, persona: null };
+      this.state.lastAssistantCount = data.session.lastFrameAssistantCount || 0;
+      const chatName = data.character?.name || data.chat?.name || "Candid";
+      $("title", this._overlay).textContent = chatName;
+      $("chat-name", this._overlay).textContent = chatName;
+      $("chat-status", this._overlay).textContent = data.chat?.connectionId ? "" : "";
+      $("subtitle", this._overlay).textContent = this.cameraLabel(this.state.settings.herCamera);
+      this.populateOutfits();
+      this.fillForm();
+      const messages = await api(`/api/chats/${encodeURIComponent(chatId)}/messages`).catch(() => []);
+      this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
+      this.renderMessages();
+      this.setFrames();
+      if (!data.session?.setupDone) this.state.setupOpen = !this.state.frames.character;
+      this.showSetup(this.state.setupOpen);
+      this.setStatus(data.imageConnectionId ? "Ready." : "No image model set for this chat.");
+    } catch (error) {
+      this.setStatus("Load failed: " + error.message);
+    }
+  }
+
+  cameraLabel(camera) {
+    if (camera === "phone-propped") return "phone, propped";
+    if (camera === "phone-handheld") return "phone, handheld";
+    return "laptop webcam";
+  }
+
+  bind() {
+    $("close", this._overlay).addEventListener("click", () => {
+      this._overlay.style.display = "none";
+    });
+    $("settings", this._overlay).addEventListener("click", () => {
+      this.fillForm();
+      this.showSetup(true);
+    });
+    $("setup-close", this._overlay).addEventListener("click", () => this.closeSetup());
+    $("setup-cancel", this._overlay).addEventListener("click", () => this.closeSetup());
+    this._onKeyDown = (event) => {
+      if (event.key === "Escape" && this.state.setupOpen) {
+        event.preventDefault();
+        this.closeSetup();
+        return;
+      }
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!this._overlay || this._overlay.style.display === "none") return;
+      if (this.state.setupOpen || this.state.streaming) return;
+      const target = event.target;
+      if (
+        target &&
+        (target.tagName === "TEXTAREA" ||
+          target.tagName === "INPUT" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      )
+        return;
+      const transcript = $("transcript", this._overlay);
+      const messages = [...transcript.querySelectorAll(".msg")];
+      const last = messages[messages.length - 1];
+      if (!last || !last.classList.contains("assistant")) return;
+      const id = last.dataset.id;
+      if (!id) return;
+      const count = Number(last.dataset.swipeCount || 1);
+      const active = Number(last.dataset.swipeIndex || 0);
+      if (event.key === "ArrowLeft") {
+        if (active <= 0) return;
+        event.preventDefault();
+        this.setSwipe(id, active - 1);
+        return;
+      }
+      if (active < count - 1) {
+        event.preventDefault();
+        this.setSwipe(id, active + 1);
+        return;
+      }
+      // Holding the key must not queue a pile of regenerations.
+      if (event.repeat) return;
+      event.preventDefault();
+      this.swipeMessage(id);
+    };
+    document.addEventListener("keydown", this._onKeyDown);
+    $("reset", this._overlay).addEventListener("click", () => this.reset());
+    $("refresh", this._overlay).addEventListener("click", () => this.refresh("both"));
+    $("refresh-char", this._overlay).addEventListener("click", () => this.refresh("char"));
+    $("refresh-user", this._overlay).addEventListener("click", () => this.refresh("user"));
+    $("refresh-cancel", this._overlay).addEventListener("click", () => this.cancel());
+    $("quick-framing", this._overlay).addEventListener("change", async (event) => {
+      const value = event.target.value;
+      if (value === "custom") {
+        this.showSetup(true);
+        return;
+      }
+      this.state.settings = { ...this.state.settings, framing: value };
+      this.state.charSrc = null;
+      await this.saveSettings();
+      this.refresh("char");
+    });
+    $("send", this._overlay).addEventListener("click", () => this.send());
+    $("stop", this._overlay).addEventListener("click", () => this.abortGeneration());
+    $("input", this._overlay).addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        this.send();
+      }
+    });
+    $("framing", this._overlay).addEventListener("change", () => {
+      $("custom-wrap", this._overlay).style.display = $("framing", this._overlay).value === "custom" ? "" : "none";
+    });
+    $("defaults", this._overlay).addEventListener("click", () => {
+      this.state.settings = { ...DEFAULT_SETTINGS };
+      this.fillForm();
+    });
+    $("preview", this._overlay).addEventListener("click", () => this.preview());
+    $("preview-close", this._overlay).addEventListener("click", () => {
+      $("preview-panel", this._overlay).classList.remove("show");
+    });
+    $("start", this._overlay).addEventListener("click", async () => {
+      await this.readForm();
+      this.state.setupOpen = false;
+      this.showSetup(false);
+      await this.saveSettings();
+      this.refresh("both");
+    });
+  }
+
+  showSetup(open) {
+    this.state.setupOpen = open;
+    $("setup", this._overlay).classList.toggle("show", open);
+    $("setup-title", this._overlay).textContent = this.state.frames.character ? "Call settings" : "Start a Candid call";
+    $("start", this._overlay).textContent = this.state.frames.character ? "Apply and redraw" : "Start call";
+  }
+
+  closeSetup() {
+    this.showSetup(false);
+    this.fillForm();
+  }
+
+  setStatus(text) {
+    $("status", this._overlay).textContent = text;
+  }
+
+  fillForm() {
+    const s = this.state.settings;
+    $("her-camera", this._overlay).value = s.herCamera;
+    $("your-camera", this._overlay).value = s.yourCamera;
+    $("her-ref", this._overlay).value = s.herRef;
+    $("your-ref", this._overlay).value = s.yourRef;
+    $("her-appearance", this._overlay).value = s.herAppearance;
+    $("your-appearance", this._overlay).value = s.yourAppearance;
+    $("framing", this._overlay).value = s.framing;
+    $("custom-framing", this._overlay).value = s.customFraming || "";
+    $("custom-wrap", this._overlay).style.display = s.framing === "custom" ? "" : "none";
+    $("look", this._overlay).value = s.lookText || "";
+    $("size", this._overlay).value = s.size;
+    $("refresh-every", this._overlay).value = String(s.refreshEvery || 0);
+    $("style-profile", this._overlay).value = s.styleProfileId || "photorealistic";
+    $("last-frame", this._overlay).checked = s.useLastFrame !== false;
+    $("quick-framing", this._overlay).value = s.framing;
+    this.populateOutfits();
+  }
+
+  populateOutfits() {
+    const fill = (select, items, selected) => {
+      select.innerHTML = "";
+      const add = (value, label) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        select.appendChild(option);
+      };
+      add("auto", items.length ? "Auto (wardrobe)" : "Auto (model guess)");
+      add("none", "No outfit (card as written)");
+      for (const item of items) add(item.id, item.name + (item.default ? " (default)" : ""));
+      select.value = selected || "auto";
+      if (!select.value) select.value = "auto";
+    };
+    fill($("her-outfit", this._overlay), this.state.context?.wardrobe?.character?.items || [], this.state.settings.herOutfit);
+    fill($("your-outfit", this._overlay), this.state.context?.wardrobe?.persona?.items || [], this.state.settings.yourOutfit);
+  }
+
+  async readForm() {
+    const s = this.state.settings;
+    const next = {
+      ...s,
+      herCamera: $("her-camera", this._overlay).value,
+      yourCamera: $("your-camera", this._overlay).value,
+      herRef: $("her-ref", this._overlay).value,
+      yourRef: $("your-ref", this._overlay).value,
+      herAppearance: $("her-appearance", this._overlay).value,
+      yourAppearance: $("your-appearance", this._overlay).value,
+      herOutfit: $("her-outfit", this._overlay).value,
+      yourOutfit: $("your-outfit", this._overlay).value,
+      framing: $("framing", this._overlay).value,
+      customFraming: $("custom-framing", this._overlay).value.trim(),
+      lookText: $("look", this._overlay).value.trim(),
+      size: $("size", this._overlay).value,
+      refreshEvery: Number.parseInt($("refresh-every", this._overlay).value, 10) || 0,
+      styleProfileId: $("style-profile", this._overlay).value,
+      useLastFrame: $("last-frame", this._overlay).checked,
+    };
+    this.state.settings = next;
+    $("subtitle", this._overlay).textContent = this.cameraLabel(next.herCamera);
+    $("quick-framing", this._overlay).value = next.framing;
+    return next;
+  }
+
+  async saveSettings() {
+    const body = { settings: this.state.settings, imageConnectionId: this.state.context?.imageConnectionId || null };
+    const res = await api(`/api/candid/settings/${encodeURIComponent(this.state.chatId)}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    this.state.session = res.session;
+    return res;
+  }
+
+  async reset() {
+    if (!window.confirm("Reset the scene, frames and call settings for this chat? The messages stay.")) return;
+    await api(`/api/candid/reset/${encodeURIComponent(this.state.chatId)}`, { method: "POST", body: "{}" });
+    this.state.settings = { ...DEFAULT_SETTINGS };
+    this.state.frames = { character: null, persona: null };
+    this.state.charSrc = null;
+    this.state.userSrc = null;
+    $("char-img", this._overlay).removeAttribute("src");
+    $("user-img", this._overlay).removeAttribute("src");
+    $("char-img", this._overlay).classList.remove("ready");
+    $("user-img", this._overlay).classList.remove("ready");
+    $("char-empty", this._overlay).style.display = "";
+    $("user-empty", this._overlay).style.display = "";
+    this.fillForm();
+    this.showSetup(true);
+    this.setStatus("Scene reset.");
+  }
+
+  setFrames() {
+    const { character, persona } = this.state.frames || {};
+    if (character?.filePath) {
+      const img = $("char-img", this._overlay);
+      img.src = `/api/candid/frame/${encodeURIComponent(this.state.chatId)}/character?t=${encodeURIComponent(character.createdAt || "")}`;
+      img.classList.add("ready");
+      $("char-empty", this._overlay).style.display = "none";
+    }
+    if (persona?.filePath) {
+      const img = $("user-img", this._overlay);
+      img.src = `/api/candid/frame/${encodeURIComponent(this.state.chatId)}/persona?t=${encodeURIComponent(persona.createdAt || "")}`;
+      img.classList.add("ready");
+      $("user-empty", this._overlay).style.display = "none";
+    }
+  }
+
+  renderMessages() {
+    const transcript = $("transcript", this._overlay);
+    transcript.innerHTML = "";
+    const recent = this.state.messages.filter((m) => m.role === "user" || m.role === "assistant").slice(-60);
+    const lastAssistant = [...recent].reverse().find((m) => m.role === "assistant");
+    for (const message of recent) {
+      const bubble = document.createElement("div");
+      bubble.className = "msg " + (message.role === "user" ? "user" : "assistant");
+      bubble.dataset.id = message.id;
+      bubble.dataset.swipeCount = String(Math.max(1, Number(message.swipeCount || 1)));
+      bubble.dataset.swipeIndex = String(Number(message.activeSwipeIndex || 0));
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent =
+        message.role === "user"
+          ? this.state.context?.persona?.name || "You"
+          : this.state.context?.character?.name || "Her";
+      const text = document.createElement("span");
+      text.className = "body";
+      text.textContent = stripTags(message.content).slice(0, 5000);
+      bubble.append(name, text);
+      bubble.appendChild(this.messageActions(message, message.id === lastAssistant?.id, bubble));
+      transcript.appendChild(bubble);
+    }
+    transcript.scrollTop = transcript.scrollHeight;
+  }
+
+  messageActions(message, isLastAssistant, bubble) {
+    const actions = document.createElement("div");
+    actions.className = "msg-actions";
+    const iconPaths = {
+      "chevron-left": ["m15 18-6-6 6-6"],
+      "chevron-right": ["m9 18 6-6-6-6"],
+      "refresh-cw": [
+        "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
+        "M21 3v5h-5",
+        "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",
+        "M8 16H3v5",
+      ],
+      pencil: [
+        "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+        "m15 5 4 4",
+      ],
+      "trash-2": [
+        "M10 11v6",
+        "M14 11v6",
+        "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6",
+        "M3 6h18",
+        "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+      ],
+    };
+    const icon = (name) => {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "2");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      for (const d of iconPaths[name] || []) {
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", d);
+        svg.appendChild(path);
+      }
+      return svg;
+    };
+    const makeIcon = (name, title, handler) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "icon-btn";
+      button.title = title;
+      button.setAttribute("aria-label", title);
+      button.appendChild(icon(name));
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        handler();
+      });
+      return button;
+    };
+    const isAssistant = message.role === "assistant";
+    const count = Math.max(1, Number(message.swipeCount || 1));
+    const active = Number(message.activeSwipeIndex || 0);
+    // Same control as Conversation mode: the right chevron walks the swipes and
+    // generates a new one once you are on the last.
+    if (isAssistant && (count > 1 || isLastAssistant)) {
+      const previous = makeIcon("chevron-left", "Previous swipe", () => this.setSwipe(message.id, active - 1));
+      previous.disabled = active <= 0;
+      const next = makeIcon(
+        "chevron-right",
+        active < count - 1 ? "Next swipe" : "Generate a new swipe",
+        () => {
+          if (active < count - 1) this.setSwipe(message.id, active + 1);
+          else if (isLastAssistant) this.swipeMessage(message.id);
+        },
+      );
+      next.disabled = active >= count - 1 && !isLastAssistant;
+      const label = document.createElement("span");
+      label.className = "swipe-label";
+      label.textContent = `${active + 1}/${count}`;
+      actions.append(previous, label, next);
+    }
+    if (isAssistant && isLastAssistant) {
+      actions.append(makeIcon("refresh-cw", "Regenerate reply", () => this.swipeMessage(message.id)));
+    }
+    actions.append(makeIcon("pencil", "Edit message", () => this.beginEdit(bubble, message)));
+    actions.append(makeIcon("trash-2", "Delete message", () => this.deleteMessage(message.id)));
+    return actions;
+  }
+
+  beginEdit(bubble, message) {
+    if (bubble.querySelector("textarea")) return;
+    const body = bubble.querySelector(".body");
+    if (!body) return;
+    const area = document.createElement("textarea");
+    area.className = "msg-edit";
+    area.value = message.content || "";
+    area.rows = Math.min(8, Math.max(2, Math.ceil(String(message.content || "").length / 70)));
+    const actions = document.createElement("div");
+    actions.className = "msg-actions";
+    const save = document.createElement("button");
+    save.textContent = "Save";
+    save.title = "Save the edited message";
+    const cancel = document.createElement("button");
+    cancel.textContent = "Cancel";
+    cancel.title = "Discard the edit";
+    actions.append(save, cancel);
+    body.replaceWith(area);
+    const existing = bubble.querySelector(".msg-actions");
+    if (existing) existing.replaceWith(actions);
+    else bubble.appendChild(actions);
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+    cancel.addEventListener("click", () => this.renderMessages());
+    save.addEventListener("click", async () => {
+      const content = area.value.trim();
+      if (!content) return;
+      save.disabled = true;
+      this.setStatus("Saving message...");
+      try {
+        await api(`/api/chats/${encodeURIComponent(this.state.chatId)}/messages/${encodeURIComponent(message.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ content }),
+        });
+        await this.reloadMessages();
+        this.setStatus("Message updated.");
+      } catch (error) {
+        this.setStatus("Edit failed: " + error.message);
+        save.disabled = false;
+      }
+    });
+  }
+
+  async deleteMessage(id) {
+    if (!window.confirm("Delete this message?")) return;
+    this.setStatus("Deleting message...");
+    await api(`/api/chats/${encodeURIComponent(this.state.chatId)}/messages/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    await this.reloadMessages();
+    this.setStatus("Message deleted.");
+  }
+
+  async setSwipe(id, index) {
+    this.setStatus("Switching swipe...");
+    await api(`/api/chats/${encodeURIComponent(this.state.chatId)}/messages/${encodeURIComponent(id)}/active-swipe`, {
+      method: "PUT",
+      body: JSON.stringify({ index }),
+    });
+    await this.reloadMessages();
+    this.setStatus("Swipe " + (index + 1) + ".");
+  }
+
+  async swipeMessage(id) {
+    if (this.state.streaming) return;
+    this.state.streaming = true;
+    this.showStreaming(true);
+    this.setStatus("Writing another reply...");
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
+        credentials: "include",
+        body: JSON.stringify({
+          chatId: this.state.chatId,
+          regenerateMessageId: id,
+          streaming: true,
+          skipPresenceDelay: true,
+        }),
+      });
+      if (res.status === 409) {
+        await this.recoverReply();
+        return;
+      }
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const read = await reader.read();
+        if (read.done) break;
+        buffer += decoder.decode(read.value, { stream: true });
+        let split;
+        while ((split = buffer.indexOf("\n\n")) >= 0) {
+          const chunk = buffer.slice(0, split);
+          buffer = buffer.slice(split + 2);
+          for (const line of chunk.split("\n")) {
+            if (!line.startsWith("data: ")) continue;
+            const raw = line.slice(6).trim();
+            if (!raw || raw === "[DONE]") continue;
+            let event;
+            try {
+              event = JSON.parse(raw);
+            } catch {
+              continue;
+            }
+            if (event.type === "token" && event.data) this.setStatus("Receiving reply...");
+          }
+        }
+      }
+      await this.reloadMessages();
+      this.setStatus("New swipe ready.");
+    } catch (error) {
+      this.setStatus("Swipe failed: " + error.message);
+    } finally {
+      this.state.streaming = false;
+      this.showStreaming(false);
+    }
+  }
+
+  async send() {
+    const input = $("input", this._overlay);
+    const text = input.value.trim();
+    if (!text || this.state.streaming) return;
+    input.value = "";
+    this.state.streaming = true;
+    this.showStreaming(true);
+    this.state.messages.push({ id: `local-${Date.now()}`, role: "user", content: text });
+    this.renderMessages();
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
+        credentials: "include",
+        // A live call means she is present, so skip the "busy at work" presence delay.
+        body: JSON.stringify({ chatId: this.state.chatId, userMessage: text, streaming: true, skipPresenceDelay: true }),
+      });
+      if (res.status === 409) {
+        // The Engine already has a turn running for this chat; wait for its saved reply.
+        await this.recoverReply();
+        this.state.streaming = false;
+        this.showStreaming(false);
+        return;
+      }
+      if (!res.ok || !res.body) {
+        const raw = await res.text().catch(() => "");
+        let detail = "";
+        try {
+          detail = JSON.parse(raw).error || "";
+        } catch {
+          detail = raw.slice(0, 160);
+        }
+        throw new Error(`HTTP ${res.status}${detail ? ": " + detail : ""}`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let reply = "";
+      while (true) {
+        const read = await reader.read();
+        if (read.done) break;
+        buffer += decoder.decode(read.value, { stream: true });
+        let split;
+        while ((split = buffer.indexOf("\n\n")) >= 0) {
+          const chunk = buffer.slice(0, split);
+          buffer = buffer.slice(split + 2);
+          for (const line of chunk.split("\n")) {
+            if (!line.startsWith("data: ")) continue;
+            const raw = line.slice(6).trim();
+            if (!raw || raw === "[DONE]") continue;
+            let event;
+            try {
+              event = JSON.parse(raw);
+            } catch {
+              continue;
+            }
+            if (event.type === "token" && event.data) {
+              reply += event.data;
+              this.setStatus("Receiving reply...");
+            } else if (event.type === "delayed") {
+              const seconds = Math.max(1, Math.round((event.data?.delayMs || 0) / 1000));
+              this.setStatus(`She is on her way... ${seconds}s`);
+            } else if (event.type === "error") {
+              this.setStatus("Error: " + String(event.data || "").slice(0, 180));
+            }
+          }
+        }
+      }
+      this.state.streaming = false;
+      this.showStreaming(false);
+      this.state.messages.push({ id: `local-reply-${Date.now()}`, role: "assistant", content: reply });
+      this.renderMessages();
+      await this.reloadMessages();
+      this.setStatus("Sent.");
+      if (this.state.settings.refreshEvery > 0) this.maybeCadence();
+    } catch (error) {
+      this.state.streaming = false;
+      this.showStreaming(false);
+      this.setStatus("Send failed: " + error.message);
+    }
+  }
+
+  showStreaming(on) {
+    const stop = $("stop", this._overlay);
+    const send = $("send", this._overlay);
+    if (stop) stop.style.display = on ? "" : "none";
+    if (send) send.disabled = on;
+  }
+
+  /** The Engine keeps a turn running after a stream drops; wait for the saved reply instead of resending. */
+  async recoverReply() {
+    this.setStatus("She is still replying. Waiting...");
+    for (let attempt = 0; attempt < 160; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (!this.state.streaming) return;
+      const status = await api(`/api/generate/status/${encodeURIComponent(this.state.chatId)}`).catch(() => null);
+      if (status && status.active === false) {
+        await this.reloadMessages();
+        this.setStatus("Reply recovered.");
+        return;
+      }
+    }
+    this.setStatus("Still replying. Press Stop to cancel.");
+  }
+
+  async abortGeneration() {
+    this.setStatus("Stopping...");
+    await api("/api/generate/abort", {
+      method: "POST",
+      body: JSON.stringify({ chatId: this.state.chatId }),
+    }).catch(() => null);
+    this.state.streaming = false;
+    this.showStreaming(false);
+    await this.reloadMessages();
+    this.setStatus("Stopped.");
+  }
+
+  async reloadMessages() {
+    const messages = await api(`/api/chats/${encodeURIComponent(this.state.chatId)}/messages`).catch(() => []);
+    this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
+    this.renderMessages();
+    HOST?.queryClient?.invalidateQueries?.({ queryKey: ["chats", "messages", this.state.chatId] });
+  }
+
+  maybeCadence() {
+    const count = this.state.messages.filter((m) => m.role === "assistant").length;
+    if (count - this.state.lastAssistantCount >= this.state.settings.refreshEvery) {
+      this.state.lastAssistantCount = count;
+      this.refresh("both");
+    }
+  }
+
+  personaSettingsSignature() {
+    const s = this.state.settings;
+    return JSON.stringify({
+      camera: s.yourCamera,
+      ref: s.yourRef,
+      appearance: s.yourAppearance,
+      outfit: s.yourOutfit,
+      look: normWords(s.lookText),
+      lookMode: s.lookMode,
+      style: s.styleProfileId,
+    });
+  }
+
+  personaNeedsRedraw() {
+    const frame = this.state.frames.persona;
+    if (!frame?.filePath) return true;
+    if (frame.signature !== this.personaSettingsSignature()) return true;
+    // A new message is the only thing that can give your camera something new to show.
+    return Number(frame.messageCount || 0) !== this.state.messages.length;
+  }
+
+  async refresh(which) {
+    if (this.state.busy) return;
+    const data = this.state.context;
+    if (!data?.imageConnectionId) {
+      this.setStatus("No image model set for this chat.");
+      return;
+    }
+    const doChar = which !== "user";
+    let doUser = which !== "char";
+    this.state.busy = true;
+    for (const id of ["refresh", "refresh-char", "refresh-user", "settings", "start"]) {
+      const el = $(id, this._overlay);
+      if (el) el.disabled = true;
+    }
+    $("refresh-cancel", this._overlay).style.display = "";
+    try {
+      let brief = this.state.session?.brief || null;
+      try {
+        const briefRes = await api(`/api/candid/brief/${encodeURIComponent(this.state.chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({ settings: this.state.settings }),
+        });
+        brief = briefRes.brief;
+        this.state.session.brief = brief;
+      } catch {
+        /* the image prompt still works without a director brief */
+      }
+      // Her view changes with the conversation; yours only changes when the chat
+      // gives you something to do or your own look/camera changes.
+      if (doUser && which === "both" && !this.personaNeedsRedraw()) doUser = false;
+      const jobs = [];
+      if (doChar) jobs.push(this.renderCharacter(brief));
+      if (doUser) jobs.push(this.renderUser(brief));
+      if (jobs.length === 2) this.setStatus("Drawing both frames...");
+      await Promise.all(jobs);
+      this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
+      this.setStatus("Frame updated.");
+    } catch (error) {
+      this.setStatus("Frame failed: " + error.message);
+    } finally {
+      this.state.busy = false;
+      for (const id of ["refresh", "refresh-char", "refresh-user", "settings", "start"]) {
+        const el = $(id, this._overlay);
+        if (el) el.disabled = false;
+      }
+      $("refresh-cancel", this._overlay).style.display = "none";
+    }
+  }
+
+  cancel() {
+    this.state.busy = false;
+    this.setStatus("Refresh cancelled.");
+    for (const id of ["refresh", "refresh-char", "refresh-user", "settings", "start"]) {
+      const el = $(id, this._overlay);
+      if (el) el.disabled = false;
+    }
+    $("refresh-cancel", this._overlay).style.display = "none";
+  }
+
+  async sheetUrl(kind, id, sheetId) {
+    if (!id || !sheetId) return null;
+    try {
+      const path =
+        kind === "persona"
+          ? `/api/characters/personas/${encodeURIComponent(id)}/gallery`
+          : `/api/characters/${encodeURIComponent(id)}/gallery`;
+      const data = await api(path);
+      const items = Array.isArray(data) ? data : data.images || data.items || [];
+      const item = items.find((entry) => entry.id === sheetId);
+      return item?.url || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async dataUrl(url, max = 768) {
+    if (!url) return null;
+    try {
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      const src = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      return await this.shrink(src, max);
+    } catch {
+      return null;
+    }
+  }
+
+  shrink(src, max) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const longest = Math.max(img.naturalWidth || 0, img.naturalHeight || 0);
+        if (!longest || longest <= max) return resolve(src);
+        const scale = max / longest;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.92));
+      };
+      img.onerror = () => resolve(src);
+      img.src = src;
+    });
+  }
+
+  async toWebp(dataUrl) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        canvas.getContext("2d")?.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL("image/webp", 0.92));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
+  resolveSideInfo(side) {
+    const data = this.state.context;
+    if (!data) return null;
+    if (side === "char") return data.character;
+    if (side === "user") return data.persona;
+    return null;
+  }
+
+  async renderCharacter(brief) {
+    const info = this.resolveSideInfo("char");
+    if (!info) return;
+    const s = this.state.settings;
+    const outfit = resolveOutfit(info, s, "char");
+    const size = sizeForCharacter(s);
+    const refs = [];
+    if (s.herRef !== "off") {
+      let primary = null;
+      const sheet = await this.sheetUrl("character", info.id, info.sheetImageId);
+      if (s.herRef === "sheet" && sheet) primary = await this.dataUrl(sheet, 768);
+      if (!primary) primary = await this.dataUrl(info.avatarPath, 768);
+      if (primary) refs.push(primary);
+    }
+    if (s.useLastFrame && this.state.charSrc) refs.push(await this.shrink(this.state.charSrc, 640));
+    const briefOutfit = brief?.character?.outfit || "";
+    const finalOutfit = outfit.text || briefOutfit;
+    const prompt = characterPrompt(info, s, finalOutfit, outfit.item, outfit.allowGuess, this.styleTags(), brief?.character);
+    this.setStatus("Drawing " + info.name + "...");
+    const res = await api("/api/characters/avatar-generation", {
+      method: "POST",
+      body: JSON.stringify({
+        connectionId: this.state.context.imageConnectionId,
+        appearance: outfit.item?.mode === "transformation" ? finalOutfit || "a person" : appearanceText(info, s.herAppearance) || "a person",
+        name: "candid-frame",
+        purpose: "avatar",
+        width: size.width,
+        height: size.height,
+        referenceImages: refs.filter(Boolean).slice(0, 4),
+        promptOverrides: [{ id: "avatar:candid-frame", prompt, negativePrompt: negativeForCharacter(s) }],
+      }),
+    });
+    const webp = await this.toWebp(res.image);
+    const saved = await api(`/api/candid/frame/${encodeURIComponent(this.state.chatId)}`, {
+      method: "POST",
+      body: JSON.stringify({ side: "character", base64: webp, width: size.width, height: size.height, prompt, brief }),
+    });
+    this.state.frames.character = saved.frame;
+    this.state.charSrc = webp;
+    this.setFrames();
+  }
+
+  async renderUser(brief) {
+    const info = this.resolveSideInfo("user");
+    if (!info) return;
+    const s = this.state.settings;
+    const outfit = resolveOutfit(info, s, "user");
+    const refs = [];
+    if (s.yourRef !== "off") {
+      let primary = null;
+      const sheet = await this.sheetUrl("persona", info.id, info.sheetImageId);
+      if (s.yourRef === "sheet" && sheet) primary = await this.dataUrl(sheet, 768);
+      if (!primary) primary = await this.dataUrl(info.avatarPath, 768);
+      if (primary) refs.push(primary);
+    }
+    if (s.useLastFrame && this.state.userSrc) refs.push(await this.shrink(this.state.userSrc, 512));
+    const briefOutfit = brief?.persona?.outfit || "";
+    const finalOutfit = outfit.text || briefOutfit;
+    const prompt = personaPrompt(info, s, finalOutfit, outfit.allowGuess, this.styleTags(), brief?.persona);
+    this.setStatus("Drawing " + info.name + "...");
+    const res = await api("/api/characters/avatar-generation", {
+      method: "POST",
+      body: JSON.stringify({
+        connectionId: this.state.context.imageConnectionId,
+        appearance: personaLook(info, s),
+        name: "candid-frame",
+        purpose: "avatar",
+        width: 512,
+        height: 640,
+        referenceImages: refs.filter(Boolean).slice(0, 4),
+        promptOverrides: [{ id: "avatar:candid-frame", prompt, negativePrompt: "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame" }],
+      }),
+    });
+    const webp = await this.toWebp(res.image);
+    const saved = await api(`/api/candid/frame/${encodeURIComponent(this.state.chatId)}`, {
+      method: "POST",
+      body: JSON.stringify({ side: "persona", base64: webp, width: 512, height: 640, prompt, brief, signature: this.personaSettingsSignature(), messageCount: this.state.messages.length }),
+    });
+    this.state.frames.persona = saved.frame;
+    this.state.userSrc = webp;
+    this.setFrames();
+  }
+
+  styleTags() {
+    const id = this.state.settings.styleProfileId;
+    if (id === "anime") return "anime style, illustration, clean lineart, detailed eyes";
+    if (id === "digital-painting") return "digital painting, painterly, rich lighting";
+    if (id === "cinematic") return "cinematic lighting, shallow depth of field, film still";
+    return "photorealistic, natural skin texture, candid, webcam quality";
+  }
+
+  async preview() {
+    await this.readForm();
+    const info = this.resolveSideInfo("char");
+    const user = this.resolveSideInfo("user");
+    const outfit = info ? resolveOutfit(info, this.state.settings, "char") : { text: "", item: null, allowGuess: true };
+    const userOutfit = user ? resolveOutfit(user, this.state.settings, "user") : { text: "", item: null, allowGuess: true };
+    const size = sizeForCharacter(this.state.settings);
+    const charText = info
+      ? characterPrompt(info, this.state.settings, outfit.text, outfit.item, outfit.allowGuess, this.styleTags(), this.state.session?.brief?.character || null)
+      : "(no character)";
+    const userText = user
+      ? personaPrompt(user, this.state.settings, userOutfit.text, userOutfit.allowGuess, this.styleTags(), this.state.session?.brief?.persona || null)
+      : "(no persona)";
+    $("preview-text", this._overlay).textContent = [
+      "HER PROMPT (" + size.width + "x" + size.height + "):",
+      charText,
+      "",
+      "HER NEGATIVE:",
+      negativeForCharacter(this.state.settings),
+      "",
+      "YOUR PROMPT (512x640):",
+      userText,
+      "",
+      "YOUR NEGATIVE:",
+      "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame",
+      "",
+      "HER REFERENCE: " + this.state.settings.herRef,
+      "YOUR REFERENCE: " + this.state.settings.yourRef,
+      "PREVIOUS FRAMES: " + (this.state.settings.useLastFrame ? "on" : "off"),
+      "STYLE: " + this.state.settings.styleProfileId,
+    ].join("\n");
+    $("preview-panel", this._overlay).classList.add("show");
+  }
+}
+
+if (!customElements.get("marinara-capability-candid")) {
+  customElements.define("marinara-capability-candid", CandidElement);
+}

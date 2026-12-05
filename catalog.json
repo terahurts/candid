@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-05T05:40:41.194Z",
+  "packages": [
+    {
+      "manifest": {
+        "schemaVersion": 2,
+        "capabilityApi": {
+          "major": 1,
+          "minor": 842
+        },
+        "builtAgainst": {
+          "engineVersion": "2.5.3",
+          "engineCommit": "031c4c19a668dcb29d11193911643a388d87705b"
+        },
+        "id": "candid",
+        "name": "Candid",
+        "version": "0.1.17",
+        "description": "A one-to-one video call surface with generated camera stills, wardrobe outfits and a two-way visual brief.",
+        "engine": {
+          "min": "2.5.3",
+          "maxExclusive": "4.0.0"
+        },
+        "kind": [
+          "agent"
+        ],
+        "entrypoints": {
+          "agents": "agents.json",
+          "server": "server.mjs",
+          "client": "client.js"
+        },
+        "contributions": {
+          "slots": [
+            "conversation-surface",
+            "chat-settings"
+          ]
+        },
+        "permissions": [
+          "ui",
+          "chat-read",
+          "storage",
+          "routes",
+          "conversation-actions",
+          "prompt-context",
+          "network"
+        ],
+        "restartRequired": true,
+        "files": [
+          {
+            "path": "agents.json",
+            "sha256": "6154dd1399303084204082de2f643e88b723e4b070970a78ebd8b15905d4bb1a",
+            "bytes": 465
+          },
+          {
+            "path": "server.mjs",
+            "sha256": "533eca7ec030831a909a9be9a5f08e46aefe5f4581a6b6c53c7a365e2383b898",
+            "bytes": 18960
+          },
+          {
+            "path": "client.js",
+            "sha256": "3a7f7d0c4cbd80b1844e9b6604d3733ae421486cbffbc9c33fd0b313635ec773",
+            "bytes": 64843
+          }
+        ]
+      },
+      "category": "misc",
+      "artifact": {
+        "url": "https://raw.githubusercontent.com/terahurts/candid/main/artifacts/candid-0.1.17.zip",
+        "sha256": "6b0201ea548a93703d83bf7c2dc1b372109881a4f06424687388d9aac8c55ab7",
+        "bytes": 85996
+      }
+    }
+  ]
+}

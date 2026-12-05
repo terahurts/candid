@@ -1,0 +1,110 @@
+export const PACKAGE_ID = "candid";
+
+export const DEFAULT_SETTINGS = {
+  herCamera: "laptop",
+  yourCamera: "laptop",
+  framing: "auto",
+  customFraming: "",
+  size: "720",
+  customWidth: 768,
+  customHeight: 1024,
+  herRef: "sheet",
+  yourRef: "sheet",
+  herAppearance: "auto",
+  yourAppearance: "auto",
+  herOutfit: "auto",
+  yourOutfit: "auto",
+  lookMode: "add",
+  lookText: "",
+  styleProfileId: "photorealistic",
+  refreshEvery: 0,
+  useLastFrame: true,
+  personaBriefMode: "auto",
+  personaBriefNote: "",
+  retention: "current",
+};
+
+export const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
+
+export const stripTags = (value) => clean(value).replace(/\[[^\]]*\]/g, "").trim();
+
+export const stripNamePrefix = (value, name) => {
+  const text = clean(value);
+  if (!text || !name) return text;
+  const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp("^" + escaped + "\\s*:\\s*", "i"), "");
+};
+
+export const normalizeWardrobe = (raw) => {
+  const items = raw && Array.isArray(raw.items) ? raw.items : [];
+  return items
+    .filter((item) => item && typeof item === "object" && clean(item.name))
+    .map((item) => {
+      const prose = clean(item.prose);
+      const imageTags = clean(item.imageTags);
+      return {
+        id: String(item.id || item.name),
+        name: clean(item.name),
+        mode: item.mode === "transformation" ? "transformation" : "outfit",
+        text: prose || (item.imageTagsEnabled === true ? imageTags : "") || clean(item.description) || clean(item.name),
+        description: clean(item.description),
+        default: item.default === true,
+        images: Array.isArray(item.images) ? item.images : [],
+      };
+    });
+};
+
+export const appearanceText = (info, mode) => {
+  const base = info.baseAppearance || "";
+  const override = info.overrideAppearance || "";
+  if (mode === "off") return "";
+  if (mode === "base") return base;
+  if (mode === "override") return override || base;
+  return info.overrideEnabled && override ? override : base;
+};
+
+export const clothingState = (text) => {
+  const t = String(text || "");
+  if (/\b(shirtless|topless|nude|naked)\b|bare[- ]chested|no shirt|remove (the |his )?shirt|shirt off|take off/i.test(t))
+    return "undressed";
+  if (
+    /\b(shirt|t-shirt|tee|hoodie|sweater|jumper|jacket|coat|dress|top|blouse|vest|shorts|trousers|jeans|pants|skirt|underwear|lingerie|bra|robe|towel)\b/i.test(
+      t,
+    )
+  )
+    return "dressed";
+  return "unknown";
+};
+
+export const personaLook = (info, settings) => {
+  const base = appearanceText(info, settings.yourAppearance || "auto");
+  const additions = clean(settings.lookText);
+  if (settings.lookMode === "replace") return additions || base || "a person in their late twenties";
+  return [base, additions].filter(Boolean).join(", ") || "a person in their late twenties";
+};
+
+export const resolveOutfit = (info, settings, side) => {
+  const items = info.wardrobe || [];
+  const pick = (side === "char" ? settings.herOutfit : settings.yourOutfit) || "auto";
+  if (side === "user") {
+    const look = clean(settings.lookText);
+    const dress = clothingState(look);
+    if (dress === "undressed") return { text: "not wearing a shirt", item: null, allowGuess: false };
+    if (dress === "dressed") return { text: look, item: null, allowGuess: false };
+  }
+  if (pick === "none") return { text: "", item: null, allowGuess: false };
+  if (pick !== "auto") {
+    const item = items.find((entry) => entry.id === pick);
+    if (item) return { text: item.text, item, allowGuess: false };
+  }
+  if (items.length) {
+    const item = items.find((entry) => entry.default) || items[0];
+    return { text: item.text, item, allowGuess: false };
+  }
+  return { text: "", item: null, allowGuess: true };
+};
+
+export const isBelowWaist = (note) =>
+  /below the waist|waist down|hips? down|from the hips|thighs?|legs?|feet|midriff|torso|chest down/i.test(
+    String(note || ""),
+  );

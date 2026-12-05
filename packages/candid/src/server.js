@@ -1,0 +1,382 @@
+import { readFile } from "node:fs/promises";
+import { resolve, sep } from "node:path";
+import { DEFAULT_SETTINGS, PACKAGE_ID, normalizeWardrobe } from "./shared.js";
+import { briefBlock, directorPrompt } from "./prompts.js";
+
+const DOC_PREFIX = `${PACKAGE_ID}:`;
+const MAX_FRAME_BYTES = 12 * 1024 * 1024;
+
+const defaultSession = (chatId) => ({
+  schemaVersion: 1,
+  chatId,
+  active: true,
+  settings: { ...DEFAULT_SETTINGS },
+  frames: { character: null, persona: null },
+  brief: null,
+  characterName: "",
+  personaName: "",
+  imageConnectionId: null,
+  conversationConnectionId: null,
+  pendingFrameRequest: false,
+});
+
+export async function activate(context) {
+  const { api, dataDir } = context;
+  const runtime = api.runtime;
+  const docs = runtime.persistence.documents;
+  const images = runtime.integrations.images;
+
+  const docId = (chatId) => `${DOC_PREFIX}${chatId}`;
+
+  async function getSession(chatId) {
+    const row = await docs.getById(PACKAGE_ID, docId(chatId));
+    if (!row) return defaultSession(chatId);
+    const data = row.data || row;
+    return { ...defaultSession(chatId), ...data, settings: { ...DEFAULT_SETTINGS, ...(data.settings || {}) } };
+  }
+
+  async function saveSession(chatId, session) {
+    const id = docId(chatId);
+    const payload = { ...session, chatId, schemaVersion: 1 };
+    const now = new Date().toISOString();
+    const row = await docs.getById(PACKAGE_ID, id);
+    if (row) {
+      await docs.update({
+        id,
+        packageId: PACKAGE_ID,
+        expectedRevision: row.revision,
+        name: id,
+        description: "",
+        data: payload,
+        updatedAt: now,
+      });
+    } else {
+      await docs.create({
+        id,
+        packageId: PACKAGE_ID,
+        kind: PACKAGE_ID,
+        name: id,
+        description: "",
+        data: payload,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    return payload;
+  }
+
+  const frameQueues = new Map();
+  /** The two sides render in parallel, so their session read-modify-writes must not interleave. */
+  function queueFrameSave(chatId, task) {
+    const previous = frameQueues.get(chatId) || Promise.resolve();
+    const run = previous.then(task, task);
+    const settled = run.then(
+      () => {},
+      () => {},
+    );
+    frameQueues.set(chatId, settled);
+    settled.then(() => {
+      if (frameQueues.get(chatId) === settled) frameQueues.delete(chatId);
+    });
+    return run;
+  }
+
+  async function chatPeople(chatId) {
+    const chat = await runtime.persistence.getChat(chatId);
+    const characterId = (chat?.characterIds || [])[0] || null;
+    const personaId = chat?.personaId || null;
+    const characters = characterId ? await runtime.resources.getCharacters([characterId]) : [];
+    const personas = personaId ? await runtime.resources.listPersonas() : [];
+    const character = characters.find((row) => row.id === characterId) || null;
+    const persona = personas.find((row) => row.id === personaId) || null;
+    return { chat, character, persona, characterId, personaId };
+  }
+
+  function characterInfo(row) {
+    const data = typeof row?.data === "string" ? JSON.parse(row.data) : row?.data || {};
+    const ext = data.extensions || {};
+    const name = data.name || row?.name || "She";
+    const strip = (text) => {
+      const cleaned = String(text || "").replace(/\s+/g, " ").trim();
+      if (!cleaned) return "";
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return cleaned.replace(new RegExp("^" + escaped + "\\s*:\\s*", "i"), "");
+    };
+    return {
+      id: row?.id || null,
+      name,
+      baseAppearance: strip(ext.appearance),
+      overrideAppearance: strip(ext.imageAppearance),
+      overrideEnabled: ext.imageAppearanceEnabled === true,
+      instructions: String(ext.conversationImageInstructions || "").replace(/\s+/g, " ").trim(),
+      avatarPath: row?.avatarPath || null,
+      sheetImageId: typeof ext.characterSheetImageId === "string" ? ext.characterSheetImageId : null,
+      wardrobe: normalizeWardrobe(ext.wardrobe),
+    };
+  }
+
+  function personaInfo(row) {
+    const name = row?.name || "You";
+    return {
+      id: row?.id || null,
+      name,
+      baseAppearance: String(row?.appearance || row?.description || "").replace(/\s+/g, " ").trim(),
+      overrideAppearance: String(row?.imageAppearance || "").replace(/\s+/g, " ").trim(),
+      overrideEnabled: row?.imageAppearanceEnabled === true,
+      avatarPath: row?.avatarPath || null,
+      sheetImageId: typeof row?.characterSheetImageId === "string" ? row.characterSheetImageId : null,
+      wardrobe: normalizeWardrobe(row?.wardrobe),
+    };
+  }
+
+  async function wardrobeFor(ownerId, chatId) {
+    if (!ownerId) return { items: [], active: null };
+    const [items, active] = await Promise.all([
+      runtime.wardrobe.list(ownerId).catch(() => []),
+      runtime.wardrobe.active(ownerId, { chatId }).catch(() => null),
+    ]);
+    return { items: normalizeWardrobe({ items }), active };
+  }
+
+  async function recentMessages(chatId) {
+    const messages = await runtime.persistence.listMessages(chatId).catch(() => []);
+    return messages
+      .filter((message) => message.role === "user" || message.role === "assistant")
+      .slice(-6)
+      .map((message) => `${message.role === "user" ? "User" : "Character"}: ${String(message.agentContent || message.content || "").slice(0, 300)}`)
+      .join("\n");
+  }
+
+  async function directorBrief(chatId, settings, character, persona, characterOutfit, personaOutfit) {
+    const chat = await runtime.persistence.getChat(chatId);
+    const connectionId = settings.conversationConnectionId || chat?.connectionId || null;
+    if (!connectionId) return null;
+    const model = await runtime.languageModels.resolveForRequest({ chatConnectionId: connectionId });
+    const recent = await recentMessages(chatId);
+    const completion = await model.chatComplete(
+      directorPrompt({
+        chatTitle: chat?.name,
+        characterName: character?.name || "Character",
+        characterAppearance: character?.baseAppearance || "",
+        personaName: persona?.name || "User",
+        personaAppearance: persona?.baseAppearance || "",
+        characterOutfit,
+        personaOutfit,
+        personaNote: settings.personaBriefMode === "custom" ? settings.personaBriefNote : "",
+        recent,
+      }),
+      { temperature: 0.4, maxTokens: 600 },
+    );
+    const parsed = runtime.json.parseJsonish(completion.content || "");
+    if (!parsed || typeof parsed !== "object") return null;
+    const brief = {
+      character: parsed.character || {},
+      persona:
+        settings.personaBriefMode === "custom" && settings.personaBriefNote
+          ? { ...(parsed.persona || {}), note: settings.personaBriefNote }
+          : parsed.persona || {},
+      generatedAt: new Date().toISOString(),
+    };
+    return brief;
+  }
+
+  api.registerPrivilegedRoutes(
+    (router) => {
+      router.get("/context/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const { chat, character, persona, characterId, personaId } = await chatPeople(chatId);
+        if (!chat) return reply.status(404).send({ error: "Chat not found" });
+        const [characterWardrobe, personaWardrobe, session] = await Promise.all([
+          wardrobeFor(characterId, chatId),
+          wardrobeFor(personaId, chatId),
+          getSession(chatId),
+        ]);
+        const chatMeta = (() => {
+          if (!chat?.metadata) return {};
+          if (typeof chat.metadata === "string") {
+            try {
+              return JSON.parse(chat.metadata);
+            } catch {
+              return {};
+            }
+          }
+          return chat.metadata;
+        })();
+        return reply.send({
+          chat: { id: chat.id, name: chat.name, connectionId: chat.connectionId || null },
+          character: character ? characterInfo(character) : null,
+          persona: persona ? personaInfo(persona) : null,
+          wardrobe: { character: characterWardrobe, persona: personaWardrobe },
+          session,
+          imageConnectionId: chatMeta.imageGenConnectionId || session.imageConnectionId || null,
+          conversationConnectionId: chat.connectionId || session.conversationConnectionId || null,
+        });
+      });
+
+      router.post("/brief/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const { character, persona, characterId, personaId } = await chatPeople(chatId);
+        const session = await getSession(chatId);
+        const settings = { ...session.settings, ...(req.body?.settings || {}) };
+        const characterWardrobe = await wardrobeFor(characterId, chatId);
+        const personaWardrobe = await wardrobeFor(personaId, chatId);
+        const characterOutfit = characterWardrobe.items.find((item) => item.id === settings.herOutfit)?.text || "";
+        const personaOutfit = personaWardrobe.items.find((item) => item.id === settings.yourOutfit)?.text || "";
+        const brief = await directorBrief(
+          chatId,
+          settings,
+          character ? characterInfo(character) : null,
+          persona ? personaInfo(persona) : null,
+          characterOutfit,
+          personaOutfit,
+        ).catch(() => null);
+        if (!brief) return reply.status(502).send({ error: "The director could not produce a brief" });
+        await saveSession(chatId, {
+          ...session,
+          brief,
+          characterName: character?.name || session.characterName,
+          personaName: persona?.name || session.personaName,
+        });
+        return reply.send({ brief });
+      });
+
+      router.post("/frame/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const { side, base64, width, height, prompt, brief, signature, messageCount } = req.body || {};
+        if (side !== "character" && side !== "persona")
+          return reply.status(400).send({ error: "side must be character or persona" });
+        if (typeof base64 !== "string" || base64.length > MAX_FRAME_BYTES)
+          return reply.status(400).send({ error: "Invalid frame" });
+        const raw = base64.replace(/^data:[^;]+;base64,/, "");
+        const result = await queueFrameSave(chatId, async () => {
+          const filePath = images.save(chatId, raw, "webp");
+          const session = await getSession(chatId);
+          const old = session.frames?.[side]?.filePath;
+          if (old && old !== filePath) {
+            try {
+              images.remove(old);
+            } catch {
+              /* the file may already be gone */
+            }
+          }
+          const frame = {
+            filePath,
+            width: Number(width) || 0,
+            height: Number(height) || 0,
+            prompt: String(prompt || "").slice(0, 8000),
+            brief: brief || session.brief || null,
+            signature: String(signature || "").slice(0, 4000),
+            messageCount: Number(messageCount) || 0,
+            createdAt: new Date().toISOString(),
+          };
+          await saveSession(chatId, {
+            ...session,
+            frames: { ...session.frames, [side]: frame },
+            brief: brief || session.brief,
+          });
+          return { side, frame, url: `/api/candid/frame/${chatId}/${side}` };
+        });
+        return reply.send(result);
+      });
+
+      router.get("/frame/:chatId/:side", async (req, reply) => {
+        const { chatId, side } = req.params;
+        if (side !== "character" && side !== "persona") return reply.status(404).send({ error: "Not found" });
+        const session = await getSession(chatId);
+        const frame = session.frames?.[side];
+        if (!frame?.filePath) return reply.status(404).send({ error: "No frame" });
+        const galleryRoot = resolve(dataDir, "gallery");
+        const target = resolve(galleryRoot, frame.filePath);
+        if (target !== galleryRoot && !target.startsWith(`${galleryRoot}${sep}`)) {
+          return reply.status(404).send({ error: "Not found" });
+        }
+        try {
+          const bytes = await readFile(target);
+          return reply.type("image/webp").header("Cache-Control", "no-store").send(bytes);
+        } catch {
+          return reply.status(404).send({ error: "Not found" });
+        }
+      });
+
+      router.post("/screenshot/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const { side } = req.body || {};
+        const session = await getSession(chatId);
+        const frame = session.frames?.[side];
+        if (!frame?.filePath) return reply.status(404).send({ error: "No frame" });
+        const galleryRoot = resolve(dataDir, "gallery");
+        const source = resolve(galleryRoot, frame.filePath);
+        const bytes = await readFile(source);
+        const copyPath = images.save(chatId, bytes.toString("base64"), "webp");
+        const row = await images.addToChatGallery?.({
+          chatId,
+          filePath: copyPath,
+          prompt: frame.prompt,
+          provider: "candid",
+          model: "candid",
+          width: frame.width,
+          height: frame.height,
+        });
+        return reply.send({ gallery: row || { filePath: copyPath } });
+      });
+
+      router.post("/settings/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const session = await getSession(chatId);
+        const settings = { ...session.settings, ...(req.body?.settings || {}) };
+        const next = {
+          ...session,
+          settings,
+          imageConnectionId: req.body?.imageConnectionId ?? session.imageConnectionId,
+          conversationConnectionId: req.body?.conversationConnectionId ?? session.conversationConnectionId,
+        };
+        await saveSession(chatId, next);
+        return reply.send({ settings: next.settings, session: next });
+      });
+
+      router.post("/reset/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const session = await getSession(chatId);
+        for (const side of ["character", "persona"]) {
+          const old = session.frames?.[side]?.filePath;
+          if (old) {
+            try {
+              images.remove(old);
+            } catch {
+              /* already gone */
+            }
+          }
+        }
+        const next = defaultSession(chatId);
+        await saveSession(chatId, next);
+        return reply.send({ session: next });
+      });
+
+    },
+    { prefix: "/api/candid" },
+  );
+
+  api.registerPromptContext(async ({ chatId, mode }) => {
+    if (mode !== "conversation") return "";
+    const session = await getSession(chatId);
+    if (!session.brief) return "";
+    return briefBlock(session.brief, session.characterName || "the character", session.personaName || "the user");
+  });
+
+  api.registerConversationCommand?.({
+    commandType: "video_frame",
+    tags: ["video_frame"],
+    description: "Ask Candid for a new camera frame of the character.",
+    async handler({ chatId }) {
+      const session = await getSession(chatId);
+      await saveSession(chatId, { ...session, pendingFrameRequest: true });
+      return { handled: true, silent: true };
+    },
+  });
+
+  return () => {};
+}
+
+export function selfCheck() {
+  return { ok: true, package: PACKAGE_ID, version: "0.1.17" };
+}

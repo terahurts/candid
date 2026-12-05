@@ -1,0 +1,7 @@
+node_modules/
+packages/candid/server.mjs
+packages/candid/client.js
+packages/candid/local-catalog/
+packages/candid/artifacts/
+*.pem
+*.log
