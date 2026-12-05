@@ -5,6 +5,11 @@
 - [ ] Decide whether to support group chats at all. If yes: at most five participants including the user; each extra participant drops every character frame to 1/5 resolution, with an option to keep one participant at full size (Zoom/Teams style); frames refresh on that participant's turn rather than all at once.
   - A turn means one character message. Only the character who just spoke is redrawn, which is also what makes the active-speaker full-size view work.
 
+## Agent surface
+
+- [ ] Candid does not appear in the agent list in conversation settings, so it can be dragged in from the agents panel but cannot be deactivated from where the other agents are enabled and disabled.
+- [ ] Decide whether Candid's settings belong in chat settings alongside the other agent settings rather than behind the call button.
+
 ## References
 
 - [ ] When a triggered lorebook entry carries an image, send that image as a reference for the frame render.
@@ -24,6 +29,8 @@
 ## Call view
 
 - [x] Draw the character frame at its native resolution, with a drag grip that resizes the whole image element as a unit. Native unless the frame would not fit the call pane, then it starts fitted; the grip scales from 0.1x to 3x, so 1:1 is reachable. No crop or pan.
+- [ ] Add a way to hang up a video call, returning the chat to plain conversation without disabling the agent.
+- [ ] Show the character's reply status in the call (writing now), matching what ME shows while a reply is being generated.
 
 ## Call settings
 
@@ -33,6 +40,17 @@
 - [ ] Make the Custom size real: the Size dropdown offers Custom but there are no width and height inputs and `readForm` never reads `customWidth`/`customHeight`, so it silently falls back to 768x1024. Add the two fields or drop the option.
 - [ ] Let the persona frame render above its fixed 512x640, matching the character frame's size choices.
 - [ ] Let the camera button save the persona frame too, not only the character's.
+- [ ] Give the user side the same camera choices as the character (laptop, phone, phone propped) and the same framing control, instead of a fixed persona camera.
+- [ ] Add a button to inspect and edit the last image prompt before redrawing.
+- [ ] Two ways to confirm a settings change: OK only (no redraw) and OK + redraw.
+
+## Open questions
+
+- [ ] Can a character ask to start a video call? Mechanically yes: a reply can carry a marker the client reads, the way the existing frame tag works, but it needs an affordance (a banner or a ringing state) and a rule for what happens if the user declines.
+
+## Bugs
+
+- [ ] The user frame does not update after a reply that contains `=instructions=` alongside other text. Likely the whole-message/whole-line restriction: relax it to any `=...=`, strip the instruction from the text the character sees, and redraw the persona.
 
 ## Verification
 
