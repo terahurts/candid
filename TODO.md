@@ -2,7 +2,7 @@
 
 ## Call view
 
-- [ ] Draw the character frame at its native resolution, with drag handles that resize the whole image element as a unit. This scales the image itself; it is not a crop or pan inside the call pane.
+- [x] Draw the character frame at its native resolution, with a drag grip that resizes the whole image element as a unit. Native unless the frame would not fit the call pane, then it starts fitted; the grip scales from 0.1x to 3x, so 1:1 is reachable. No crop or pan.
 
 ## Call settings
 
