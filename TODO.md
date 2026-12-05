@@ -36,7 +36,7 @@
 
 - [x] Add input boxes for the character's starting outfit and location, so the first frame is seeded from what the user writes rather than only from the card and the wardrobe.
 - [x] Allow a custom refresh interval: an "after X replies" number, instead of only the fixed 2 / 3 / 5 choices.
-- [x] Trigger a persona (user) frame regen from an inline instruction in `=equals=`. The marked text is used for that one render and the markers are removed; the inner text stays so the character can react to it. Only a whole message or a line that is just `=...=` counts.
+- [x] Trigger a persona (user) frame regen from an inline instruction in `=equals=`. Any `=...=` in the message counts, the markers are removed, and the inner text stays so the character can react to it.
 - [ ] Make the Custom size real: the Size dropdown offers Custom but there are no width and height inputs and `readForm` never reads `customWidth`/`customHeight`, so it silently falls back to 768x1024. Add the two fields or drop the option.
 - [ ] Let the persona frame render above its fixed 512x640, matching the character frame's size choices.
 - [ ] Let the camera button save the persona frame too, not only the character's.
@@ -50,7 +50,7 @@
 
 ## Bugs
 
-- [ ] The user frame does not update after a reply that contains `=instructions=` alongside other text. Likely the whole-message/whole-line restriction: relax it to any `=...=`, strip the instruction from the text the character sees, and redraw the persona.
+- [x] The user frame did not update after a reply containing `=instructions=` alongside other text. Fixed in 0.1.36: any `=...=` counts, the markers are stripped, and the persona redraws.
 
 ## Verification
 
