@@ -219,6 +219,27 @@ export async function activate(context) {
         const { character, persona, characterId, personaId } = await chatPeople(chatId);
         const session = await getSession(chatId);
         const settings = { ...session.settings, ...(req.body?.settings || {}) };
+        // The brief only needs rewriting when the chat or the look actually moved;
+        // a repeat refresh reuses it so a new seed alone varies the frame.
+        const recent = await recentMessages(chatId);
+        const reuseKey = JSON.stringify({
+          recent,
+          framing: settings.framing || "",
+          customFraming: settings.customFraming || "",
+          herCamera: settings.herCamera || "",
+          yourCamera: settings.yourCamera || "",
+          herOutfit: settings.herOutfit || "",
+          yourOutfit: settings.yourOutfit || "",
+          lookText: settings.lookText || "",
+          lookMode: settings.lookMode || "",
+          herAppearance: settings.herAppearance || "",
+          yourAppearance: settings.yourAppearance || "",
+          personaBriefMode: settings.personaBriefMode || "",
+          personaBriefNote: settings.personaBriefNote || "",
+        });
+        if (session.brief && session.briefReuseKey === reuseKey) {
+          return reply.send({ brief: session.brief, cached: true });
+        }
         const characterWardrobe = await wardrobeFor(characterId, chatId);
         const personaWardrobe = await wardrobeFor(personaId, chatId);
         const characterOutfit = characterWardrobe.items.find((item) => item.id === settings.herOutfit)?.text || "";
@@ -235,6 +256,7 @@ export async function activate(context) {
         await saveSession(chatId, {
           ...session,
           brief,
+          briefReuseKey: reuseKey,
           characterName: character?.name || session.characterName,
           personaName: persona?.name || session.personaName,
         });
@@ -387,5 +409,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.26" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.27" };
 }
