@@ -26,13 +26,21 @@ export const DEFAULT_SETTINGS = {
 
 export const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
 
-export const stripTags = (value) => clean(value).replace(/\[[^\]]*\]/g, "").trim();
+/** Collapse runs of spaces and tabs but keep the line breaks the model wrote. */
+export const cleanLines = (value) =>
+  String(value || "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+export const stripTags = (value) => cleanLines(value).replace(/\[[^\]]*\]/g, "").trim();
 
 export const stripNamePrefix = (value, name) => {
-  const text = clean(value);
+  const text = cleanLines(value);
   if (!text || !name) return text;
   const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.replace(new RegExp("^" + escaped + "\\s*:\\s*", "i"), "");
+  // The model sometimes re-introduces "Name:" at the start of later lines.
+  return text.replace(new RegExp("(^|\\n)\\s*" + escaped + "\\s*:\\s*", "gi"), "$1");
 };
 
 export const normalizeWardrobe = (raw) => {

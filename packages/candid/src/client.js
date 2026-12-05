@@ -3,6 +3,7 @@ import {
   appearanceText,
   personaLook,
   resolveOutfit,
+  stripNamePrefix,
   stripTags,
 } from "./shared.js";
 import { characterPrompt, negativeForCharacter, personaPrompt, sizeForCharacter } from "./prompts.js";
@@ -67,6 +68,10 @@ class CandidElement extends HTMLElement {
       if (window.visualViewport) window.visualViewport.removeEventListener("resize", this._onViewport);
       window.removeEventListener("resize", this._onViewport);
       this._onViewport = null;
+    }
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = null;
     }
     this._launcher?.remove();
     this._launcher = null;
@@ -443,22 +448,31 @@ class CandidElement extends HTMLElement {
     document.addEventListener("keydown", this._onKeyDown);
     // The overlay is a fixed element; follow the visual viewport so a phone
     // keyboard does not push the composer out of reach.
+    // Follow the chat column, not the viewport, so ME's side panels push the
+    // call aside instead of being drawn underneath it.
     this._onViewport = () => {
-      if (!this._overlay) return;
-      // Sit below the Engine's own top bar so its menus stay reachable.
-      let offset = 0;
-      for (const header of document.querySelectorAll("header")) {
-        const rect = header.getBoundingClientRect();
-        if (rect.height > 20 && rect.top < 120) offset = Math.max(offset, Math.round(rect.bottom));
-      }
+      if (!this._overlay || this._overlay.style.display === "none") return;
+      const area = this.closest(".mari-chat-area") || document.querySelector(".mari-chat-area");
+      const rect = area
+        ? area.getBoundingClientRect()
+        : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      if (!rect.width || !rect.height) return;
       const vv = window.visualViewport;
       const keyboard = Boolean(vv && vv.height < window.innerHeight - 80);
-      this._overlay.style.top = `${offset}px`;
-      this._overlay.style.height = keyboard ? `${Math.max(240, Math.round(vv.height - offset))}px` : "";
+      const top = Math.round(rect.top);
+      const style = this._overlay.style;
+      style.left = `${Math.round(rect.left)}px`;
+      style.top = `${top}px`;
+      style.width = `${Math.round(rect.width)}px`;
+      style.height = `${keyboard ? Math.max(240, Math.round(vv.height - top)) : Math.round(rect.height)}px`;
+      style.right = "auto";
+      style.bottom = "auto";
     };
-    this._onViewport();
-    if (window.visualViewport) window.visualViewport.addEventListener("resize", this._onViewport);
-    window.addEventListener("resize", this._onViewport);
+    const tick = () => {
+      this._raf = requestAnimationFrame(tick);
+      this._onViewport();
+    };
+    this._raf = requestAnimationFrame(tick);
     $("reset", this._overlay).addEventListener("click", () => this.reset());
     $("screenshot", this._overlay).addEventListener("click", () => this.screenshot());
     $("refresh", this._overlay).addEventListener("click", () => this.refresh("both"));
@@ -686,7 +700,12 @@ class CandidElement extends HTMLElement {
           : this.state.context?.character?.name || "Her";
       const text = document.createElement("span");
       text.className = "body";
-      text.textContent = stripTags(message.content).slice(0, 5000);
+      const body = stripTags(message.content);
+      text.textContent = (
+        message.role === "assistant"
+          ? stripNamePrefix(body, this.state.context?.character?.name)
+          : body
+      ).slice(0, 5000);
       bubble.append(name, text);
       bubble.appendChild(this.messageActions(message, message.id === lastAssistant?.id, bubble));
       transcript.appendChild(bubble);
