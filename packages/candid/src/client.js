@@ -1054,19 +1054,15 @@ class CandidElement extends HTMLElement {
     }
   }
 
-  /** `=...=` on a line of its own is an instruction for one persona render. */
+  /** Any `=...=` in the message is an instruction for one persona render. */
   parseInstruction(text) {
     const found = [];
-    const kept = String(text || "")
-      .split("\n")
-      .map((line) => {
-        const match = line.match(/^\s*=([^=\n]+)=\s*$/);
-        if (!match) return line;
-        const inner = match[1].trim();
-        if (inner) found.push(inner);
-        return inner;
-      });
-    return { text: kept.join("\n").trim(), instruction: found.join("; ") };
+    const kept = String(text || "").replace(/=([^=\n]{1,400})=/g, (_, inner) => {
+      const trimmed = String(inner).trim();
+      if (trimmed) found.push(trimmed);
+      return trimmed;
+    });
+    return { text: kept.replace(/[ \t]{2,}/g, " ").trim(), instruction: found.join("; ") };
   }
 
   async quickUserFrame(instruction) {
