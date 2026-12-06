@@ -167,6 +167,107 @@ class CandidElement extends HTMLElement {
     this.positionLauncher(area.right - 8 - 34 - gap - 34, area.top + 8);
   }
 
+  /** Drag any element around the video pane, clamped to it, and save where it
+   *  was dropped. A double click hands it back to its default place. */
+  makeDraggable(el, settingKey, reset) {
+    if (!el) return;
+    let drag = null;
+    el.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const rect = el.getBoundingClientRect();
+      drag = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
+      try {
+        el.setPointerCapture(event.pointerId);
+      } catch {
+        /* synthetic pointer: dragging still works */
+      }
+      el.classList.add("dragging");
+      event.preventDefault();
+    });
+    el.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      if (!drag.moved) return;
+      event.preventDefault();
+      const video = this._overlay?.querySelector(".video");
+      if (!video) return;
+      const pane = video.getBoundingClientRect();
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const left = Math.min(Math.max(drag.left + dx - pane.left, 0), Math.max(0, pane.width - w));
+      const top = Math.min(Math.max(drag.top + dy - pane.top, 0), Math.max(0, pane.height - h));
+      el.style.left = `${Math.round(left)}px`;
+      el.style.top = `${Math.round(top)}px`;
+      el.style.right = "auto";
+      el.style.bottom = "auto";
+      el.style.transform = "none";
+    });
+    const finish = () => {
+      if (!drag) return;
+      const moved = drag.moved;
+      drag = null;
+      el.classList.remove("dragging");
+      if (!moved) return;
+      this.state.settings[settingKey] = {
+        x: Number.parseInt(el.style.left, 10) || 0,
+        y: Number.parseInt(el.style.top, 10) || 0,
+      };
+      void this.saveSettings();
+    };
+    el.addEventListener("pointerup", finish);
+    el.addEventListener("pointercancel", () => {
+      drag = null;
+      el.classList.remove("dragging");
+    });
+    el.addEventListener("dblclick", () => {
+      this.state.settings[settingKey] = null;
+      reset();
+      void this.saveSettings();
+    });
+  }
+
+  positionFrame() {
+    const box = $("frame-box", this._overlay);
+    const video = this._overlay?.querySelector(".video");
+    if (!box || !video) return;
+    const point = this.state.settings?.framePoint;
+    if (!point) {
+      box.style.left = "50%";
+      box.style.top = "50%";
+      box.style.transform = "translate(-50%, -50%)";
+      return;
+    }
+    const pane = video.getBoundingClientRect();
+    const x = Math.min(Math.max(Number(point.x) || 0, 0), Math.max(0, pane.width - box.offsetWidth));
+    const y = Math.min(Math.max(Number(point.y) || 0, 0), Math.max(0, pane.height - box.offsetHeight));
+    box.style.left = `${Math.round(x)}px`;
+    box.style.top = `${Math.round(y)}px`;
+    box.style.transform = "none";
+  }
+
+  positionPip() {
+    const pip = this._overlay?.querySelector(".pip");
+    const video = this._overlay?.querySelector(".video");
+    if (!pip || !video) return;
+    const point = this.state.settings?.pipPoint;
+    if (!point) {
+      pip.style.left = "";
+      pip.style.top = "";
+      pip.style.right = "";
+      pip.style.bottom = "";
+      return;
+    }
+    const pane = video.getBoundingClientRect();
+    const x = Math.min(Math.max(Number(point.x) || 0, 0), Math.max(0, pane.width - pip.offsetWidth));
+    const y = Math.min(Math.max(Number(point.y) || 0, 0), Math.max(0, pane.height - pip.offsetHeight));
+    pip.style.left = `${Math.round(x)}px`;
+    pip.style.top = `${Math.round(y)}px`;
+    pip.style.right = "auto";
+    pip.style.bottom = "auto";
+  }
+
   /** Puts the chat pane on the chosen side; the phone layout stays stacked. */
   applyChatSide() {
     if (!this._overlay) return;
@@ -440,7 +541,8 @@ class CandidElement extends HTMLElement {
           #candid-overlay[data-chat-side="left"] .main { flex-direction: row-reverse; }
           #candid-overlay[data-chat-side="left"] .chat { border-left: 0; border-right: 1px solid rgba(255,255,255,.08); }
         }
-        #candid-overlay .frame-box { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; }
+        #candid-overlay .frame-box { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; cursor: grab; touch-action: none; display: none; }
+        #candid-overlay .frame-box.dragging { cursor: grabbing; }
         #candid-overlay .frame-box.ready { display: block; }
         #candid-overlay #char-img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .35s; user-select: none; -webkit-user-drag: none; }
         #candid-overlay #char-img.ready { opacity: 1; }
@@ -448,7 +550,8 @@ class CandidElement extends HTMLElement {
         #candid-overlay .frame-handle.show { display: flex; }
         #candid-overlay .frame-handle::after { content: "⤡"; font-size: 13px; line-height: 1; }
         #candid-overlay .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); }
-        #candid-overlay .pip { position: absolute; right: 16px; bottom: 70px; width: 160px; height: 200px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #15151f; }
+        #candid-overlay .pip { position: absolute; right: 16px; bottom: 70px; width: 160px; height: 200px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #15151f; z-index: 3; cursor: grab; touch-action: none; }
+        #candid-overlay .pip.dragging { cursor: grabbing; }
         #candid-overlay .pip img { width: 100%; height: 100%; object-fit: cover; display: none; }
         #candid-overlay .pip img.ready { display: block; }
         #candid-overlay .foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: linear-gradient(to top, rgba(0,0,0,.85), transparent); font-size: 12px; }
@@ -856,7 +959,9 @@ class CandidElement extends HTMLElement {
       if (key !== this._paneKey) {
         this._paneKey = key;
         if (!Number(this.state?.settings?.frameScale)) this.applyFrameSize();
+        else this.positionFrame();
       }
+      this.positionPip();
     };
     const tick = () => {
       this._raf = requestAnimationFrame(tick);
@@ -896,6 +1001,8 @@ class CandidElement extends HTMLElement {
     $("agent-on", this._overlay).addEventListener("change", (event) => this.setAgentEnabled(event.target.checked));
     $("reset", this._overlay).addEventListener("click", () => this.reset());
     $("screenshot", this._overlay).addEventListener("click", () => this.screenshot());
+    this.makeDraggable($("frame-box", this._overlay), "framePoint", () => this.positionFrame());
+    this.makeDraggable(this._overlay.querySelector(".pip"), "pipPoint", () => this.positionPip());
     $("frame-handle", this._overlay).addEventListener("pointerdown", (event) => this.startFrameResize(event));
     $("frame-handle", this._overlay).addEventListener("dblclick", () => {
       this.state.settings.frameScale = null;
