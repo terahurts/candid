@@ -349,7 +349,7 @@ class CandidElement extends HTMLElement {
     `;
     // Inside the chat column's stacking context, so ME's own windows (chat
     // settings, panels) draw above the call instead of behind it.
-    this.appendChild(this._overlay);
+    (this.closest(".mari-chat-area") || this).appendChild(this._overlay);
 
     this.state = {
       chatId: this._props.chatId,
