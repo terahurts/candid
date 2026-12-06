@@ -42,6 +42,9 @@ const normWords = (value) =>
     .trim();
 
 class CandidElement extends HTMLElement {
+  static PERSONA_NEGATIVE =
+    "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame";
+
   set view(value) {
     this._view = value;
     if (this.isConnected) this.mountLauncher();
@@ -389,6 +392,10 @@ class CandidElement extends HTMLElement {
         #candid-overlay .preview.show { display: flex; }
         #candid-overlay .preview-card { width: min(900px, 100%); max-height: 88vh; overflow-y: auto; background: #14141c; border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 18px; }
         #candid-overlay .preview-card pre { white-space: pre-wrap; font: 12px/1.5 ui-monospace, monospace; color: #cbd5e1; }
+        #candid-overlay .preview-card textarea, #candid-overlay .preview-card input[type="text"] { width: 100%; box-sizing: border-box; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: #0b0b12; color: #e2e8f0; padding: 9px 10px; font: 12px/1.5 ui-monospace, monospace; resize: vertical; }
+        #candid-overlay .preview-card textarea { min-height: 96px; }
+        #candid-overlay .preview-card .prompt-label { display: block; margin: 12px 0 0; color: #94a3b8; font: 600 11px/1.4 system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+        #candid-overlay .preview-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
         @media (max-width: 820px) {
           #candid-overlay .top { padding: 0 10px; padding-top: env(safe-area-inset-top); gap: 8px; }
           #candid-overlay .who { min-width: 0; gap: 8px; }
@@ -450,6 +457,7 @@ class CandidElement extends HTMLElement {
             <button id="refresh">Refresh both</button>
             <button id="refresh-char" title="Refresh her frame">Her</button>
             <button id="refresh-user" title="Refresh your frame">You</button>
+            <button id="prompt-open" title="Inspect or edit the image prompt">Prompt</button>
             <button id="refresh-cancel" title="Cancel the current refresh" style="display:none">Cancel</button>
             <select id="quick-framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom...</option></select>
             <span id="status">Ready.</span>
@@ -548,7 +556,25 @@ class CandidElement extends HTMLElement {
           </div>
         </div>
       </div>
-      <div class="preview" id="preview-panel"><div class="preview-card"><h2>Prompt preview</h2><pre id="preview-text"></pre><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" id="preview-close">Close</button></div></div></div>
+      <div class="preview" id="preview-panel"><div class="preview-card">
+        <h2>Image prompt</h2>
+        <label class="prompt-label">Her prompt</label>
+        <textarea id="prompt-char" rows="7"></textarea>
+        <label class="prompt-label">Her negative</label>
+        <input id="prompt-char-neg" type="text" />
+        <label class="prompt-label">Your prompt</label>
+        <textarea id="prompt-user" rows="5"></textarea>
+        <label class="prompt-label">Your negative</label>
+        <input id="prompt-user-neg" type="text" />
+        <p class="hint" id="prompt-meta"></p>
+        <p class="hint">Edits are saved for this chat and used by the next draws. Reset goes back to the generated prompt.</p>
+        <div class="preview-actions">
+          <button class="ghost" id="preview-reset">Reset to generated</button>
+          <button class="ghost" id="preview-close">Close</button>
+          <button class="ghost" id="preview-save">Save only</button>
+          <button class="primary" id="preview-draw">Save and redraw</button>
+        </div>
+      </div></div>
     `;
     // Inside the chat column's stacking context, so ME's own windows (chat
     // settings, panels) draw above the call instead of behind it.
@@ -775,6 +801,10 @@ class CandidElement extends HTMLElement {
       this.fillForm();
     });
     $("preview", this._overlay).addEventListener("click", () => this.preview());
+    $("prompt-open", this._overlay).addEventListener("click", () => this.preview());
+    $("preview-save", this._overlay).addEventListener("click", () => this.savePromptOverrides(false));
+    $("preview-draw", this._overlay).addEventListener("click", () => this.savePromptOverrides(true));
+    $("preview-reset", this._overlay).addEventListener("click", () => this.resetPromptOverrides());
     $("preview-close", this._overlay).addEventListener("click", () => {
       $("preview-panel", this._overlay).classList.remove("show");
     });
@@ -1796,7 +1826,11 @@ class CandidElement extends HTMLElement {
     if (s.useLastFrame && this.state.charSrc) refs.push(await this.shrink(this.state.charSrc, 640));
     const briefOutfit = brief?.character?.outfit || "";
     const finalOutfit = outfit.text || briefOutfit;
-    const prompt = characterPrompt(info, s, finalOutfit, outfit.item, outfit.allowGuess, this.styleTags(), brief?.character);
+    const overrides = s.promptOverrides || {};
+    const prompt =
+      String(overrides.character || "").trim() ||
+      characterPrompt(info, s, finalOutfit, outfit.item, outfit.allowGuess, this.styleTags(), brief?.character);
+    const characterNegative = String(overrides.characterNegative || "").trim() || negativeForCharacter(s);
     this.setStatus("Drawing " + info.name + "...");
     const res = await api("/api/characters/avatar-generation", {
       method: "POST",
@@ -1808,7 +1842,7 @@ class CandidElement extends HTMLElement {
         width: size.width,
         height: size.height,
         referenceImages: refs.filter(Boolean).slice(0, 4),
-        promptOverrides: [{ id: "avatar:candid-frame", prompt, negativePrompt: negativeForCharacter(s) }],
+        promptOverrides: [{ id: "avatar:candid-frame", prompt, negativePrompt: characterNegative }],
       }),
     });
     const webp = await this.toWebp(res.image);
@@ -1837,7 +1871,12 @@ class CandidElement extends HTMLElement {
     if (s.useLastFrame && this.state.userSrc) refs.push(await this.shrink(this.state.userSrc, 512));
     const briefOutfit = brief?.persona?.outfit || "";
     const finalOutfit = outfit.text || briefOutfit;
-    const basePrompt = personaPrompt(info, s, finalOutfit, outfit.allowGuess, this.styleTags(), brief?.persona);
+    const overrides = s.promptOverrides || {};
+    const basePrompt =
+      String(overrides.persona || "").trim() ||
+      personaPrompt(info, s, finalOutfit, outfit.allowGuess, this.styleTags(), brief?.persona);
+    const personaNegative =
+      String(overrides.personaNegative || "").trim() || CandidElement.PERSONA_NEGATIVE;
     const prompt = instruction ? `${basePrompt} Right now: ${instruction}.` : basePrompt;
     this.setStatus("Drawing " + info.name + "...");
     const res = await api("/api/characters/avatar-generation", {
@@ -1850,7 +1889,7 @@ class CandidElement extends HTMLElement {
         width: 512,
         height: 640,
         referenceImages: refs.filter(Boolean).slice(0, 4),
-        promptOverrides: [{ id: "avatar:candid-frame", prompt, negativePrompt: "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame" }],
+        promptOverrides: [{ id: "avatar:candid-frame", prompt, negativePrompt: personaNegative }],
       }),
     });
     const webp = await this.toWebp(res.image);
@@ -1861,6 +1900,27 @@ class CandidElement extends HTMLElement {
     this.state.frames.persona = saved.frame;
     this.state.userSrc = webp;
     this.setFrames();
+  }
+
+  savePromptOverrides(draw) {
+    this.state.settings.promptOverrides = {
+      character: $("prompt-char", this._overlay).value.trim(),
+      characterNegative: $("prompt-char-neg", this._overlay).value.trim(),
+      persona: $("prompt-user", this._overlay).value.trim(),
+      personaNegative: $("prompt-user-neg", this._overlay).value.trim(),
+    };
+    $("preview-panel", this._overlay).classList.remove("show");
+    this.setStatus(draw ? "Redrawing with your prompt..." : "Prompt saved for this chat.");
+    void this.saveSettings().then(() => {
+      if (draw) this.refresh("both");
+    });
+  }
+
+  resetPromptOverrides() {
+    delete this.state.settings.promptOverrides;
+    $("preview-panel", this._overlay).classList.remove("show");
+    this.setStatus("Prompt back to generated.");
+    void this.saveSettings();
   }
 
   styleTags() {
@@ -1884,24 +1944,20 @@ class CandidElement extends HTMLElement {
     const userText = user
       ? personaPrompt(user, this.state.settings, userOutfit.text, userOutfit.allowGuess, this.styleTags(), this.state.session?.brief?.persona || null)
       : "(no persona)";
-    $("preview-text", this._overlay).textContent = [
-      "HER PROMPT (" + size.width + "x" + size.height + "):",
-      charText,
-      "",
-      "HER NEGATIVE:",
-      negativeForCharacter(this.state.settings),
-      "",
-      "YOUR PROMPT (512x640):",
-      userText,
-      "",
-      "YOUR NEGATIVE:",
-      "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame",
-      "",
-      "HER REFERENCE: " + this.state.settings.herRef,
-      "YOUR REFERENCE: " + this.state.settings.yourRef,
-      "PREVIOUS FRAMES: " + (this.state.settings.useLastFrame ? "on" : "off"),
-      "STYLE: " + this.state.settings.styleProfileId,
-    ].join("\n");
+    const overrides = this.state.settings.promptOverrides || {};
+    $("prompt-char", this._overlay).value = String(overrides.character || "").trim() || charText;
+    $("prompt-char-neg", this._overlay).value =
+      String(overrides.characterNegative || "").trim() || negativeForCharacter(this.state.settings);
+    $("prompt-user", this._overlay).value = String(overrides.persona || "").trim() || userText;
+    $("prompt-user-neg", this._overlay).value =
+      String(overrides.personaNegative || "").trim() || CandidElement.PERSONA_NEGATIVE;
+    const edited = Object.values(overrides).some((value) => String(value || "").trim());
+    $("prompt-meta", this._overlay).textContent =
+      size.width + "x" + size.height +
+      " · her reference " + this.state.settings.herRef +
+      " · your reference " + this.state.settings.yourRef +
+      " · style " + this.state.settings.styleProfileId +
+      (edited ? " · edited for this chat" : "");
     $("preview-panel", this._overlay).classList.add("show");
   }
 }
