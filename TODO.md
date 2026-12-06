@@ -48,7 +48,11 @@
 
 ## Open questions
 
-- [ ] Can a character ask to start a video call? Mechanically yes: a reply can carry a marker the client reads, the way the existing frame tag works, but it needs an affordance (a banner or a ringing state) and a rule for what happens if the user declines.
+- [x] Characters can ask for a call (0.1.52). It is a registered conversation command, so she asks by invoking it rather than writing a tag. An incoming-call box offers:
+  - Accept: the call opens.
+  - Cancel: the request is dropped quietly and nothing is written to the chat.
+  - Ignore: a user-side note ("[Missed call] Candid call at HH:MM; you did not answer.") is written to the chat so she can see it and comment.
+  - A request older than five minutes stops showing the box.
 
 ## Bugs
 
