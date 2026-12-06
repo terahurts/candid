@@ -3,6 +3,8 @@ export const PACKAGE_ID = "candid";
 export const DEFAULT_SETTINGS = {
   herCamera: "laptop",
   yourCamera: "laptop",
+  yourFraming: "auto",
+  customYourFraming: "",
   framing: "auto",
   customFraming: "",
   size: "720",

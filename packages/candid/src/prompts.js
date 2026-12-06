@@ -28,22 +28,28 @@ export const framingPhrase = (framing, custom, camera) => {
     : "Medium shot from the waist up, the full head and hair visible with headroom above the hair.";
 };
 
-export const sizeForCharacter = (settings) => {
+const sizeForSide = (settings, framing, customFraming, camera) => {
   if (settings.size === "custom") {
     const width = Math.min(2048, Math.max(256, Number(settings.customWidth) || 768));
     const height = Math.min(2048, Math.max(256, Number(settings.customHeight) || 1024));
     return { width, height };
   }
   const tenEighty = settings.size === "1080";
-  const framing = settings.framing;
-  if (framing === "custom" && isBelowWaist(settings.customFraming))
+  if (framing === "custom" && isBelowWaist(customFraming))
     return tenEighty ? { width: 1152, height: 1536 } : { width: 832, height: 1216 };
   if (framing === "full") return tenEighty ? { width: 1152, height: 2048 } : { width: 768, height: 1536 };
   if (framing === "face" || framing === "bust") return tenEighty ? { width: 1152, height: 1536 } : { width: 768, height: 1024 };
   if (framing === "waist") return tenEighty ? { width: 1152, height: 1536 } : { width: 832, height: 1216 };
-  if (settings.herCamera === "laptop") return tenEighty ? { width: 1920, height: 1080 } : { width: 1280, height: 720 };
+  if (camera === "laptop") return tenEighty ? { width: 1920, height: 1080 } : { width: 1280, height: 720 };
   return tenEighty ? { width: 1080, height: 1920 } : { width: 768, height: 1344 };
 };
+
+export const sizeForCharacter = (settings) =>
+  sizeForSide(settings, settings.framing, settings.customFraming, settings.herCamera);
+
+/** The user's own camera gets the same size classes, from their own framing. */
+export const sizeForPersona = (settings) =>
+  sizeForSide(settings, settings.yourFraming, settings.customYourFraming, settings.yourCamera);
 
 export const negativeForCharacter = (settings) => {
   if (settings.framing === "full")
@@ -125,8 +131,9 @@ export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, bri
     allowGuess && !outfit ? "Choose an outfit that fits the scene and the person's description." : "",
     styleSuffix(styleTags),
     `The camera is ${cameraPhrase(settings.yourCamera)}.`,
+    framingPhrase(settings.yourFraming, settings.customYourFraming, settings.yourCamera),
     sceneLine(brief),
-    "Bust shot, chest up, the full head and hair visible with headroom above the hair. Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
+    "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
     "If reference images are supplied, keep the person's face, hair and clothing consistent with them.",
   ]
     .filter(Boolean)

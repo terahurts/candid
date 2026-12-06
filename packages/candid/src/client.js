@@ -6,7 +6,7 @@ import {
   stripNamePrefix,
   stripTags,
 } from "./shared.js";
-import { characterPrompt, negativeForCharacter, personaPrompt, sizeForCharacter } from "./prompts.js";
+import { characterPrompt, negativeForCharacter, personaPrompt, sizeForCharacter, sizeForPersona } from "./prompts.js";
 
 const HOST = globalThis.__MARINARA_HOST__;
 const CSRF = { "x-marinara-csrf": "1" };
@@ -501,11 +501,17 @@ class CandidElement extends HTMLElement {
               <label class="field" id="custom-wrap" style="display:none">Custom framing
                 <input id="custom-framing" maxlength="300" placeholder="e.g. below the waist" />
               </label>
+              <label class="field">Your framing
+                <select id="your-framing"><option value="auto">Auto</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
+              </label>
+              <label class="field" id="custom-your-wrap" style="display:none">Custom framing (you)
+                <input id="custom-your-framing" maxlength="300" placeholder="e.g. face and shoulders" />
+              </label>
             </section>
             <section class="col">
               <h3>Your side</h3>
               <label class="field">Your camera
-                <select id="your-camera"><option value="laptop">Laptop webcam</option><option value="phone">Phone</option></select>
+                <select id="your-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped">Phone, propped</option><option value="phone-handheld">Phone, handheld</option></select>
               </label>
               <label class="field">Your image
                 <select id="your-ref"><option value="sheet">Sheet (avatar fallback)</option><option value="avatar">Avatar</option><option value="off">Off</option></select>
@@ -793,6 +799,10 @@ class CandidElement extends HTMLElement {
         this.send();
       }
     });
+    $("your-framing", this._overlay).addEventListener("change", () => {
+      $("custom-your-wrap", this._overlay).style.display =
+        $("your-framing", this._overlay).value === "custom" ? "" : "none";
+    });
     $("framing", this._overlay).addEventListener("change", () => {
       $("custom-wrap", this._overlay).style.display = $("framing", this._overlay).value === "custom" ? "" : "none";
     });
@@ -891,6 +901,9 @@ class CandidElement extends HTMLElement {
     $("your-ref", this._overlay).value = s.yourRef;
     $("her-appearance", this._overlay).value = s.herAppearance;
     $("your-appearance", this._overlay).value = s.yourAppearance;
+    $("your-framing", this._overlay).value = s.yourFraming || "auto";
+    $("custom-your-framing", this._overlay).value = s.customYourFraming || "";
+    $("custom-your-wrap", this._overlay).style.display = s.yourFraming === "custom" ? "" : "none";
     $("framing", this._overlay).value = s.framing;
     $("custom-framing", this._overlay).value = s.customFraming || "";
     $("custom-wrap", this._overlay).style.display = s.framing === "custom" ? "" : "none";
@@ -963,6 +976,8 @@ class CandidElement extends HTMLElement {
       ...s,
       herCamera: $("her-camera", this._overlay).value,
       yourCamera: $("your-camera", this._overlay).value,
+      yourFraming: $("your-framing", this._overlay).value,
+      customYourFraming: $("custom-your-framing", this._overlay).value.trim(),
       herRef: $("her-ref", this._overlay).value,
       yourRef: $("your-ref", this._overlay).value,
       herAppearance: $("her-appearance", this._overlay).value,
@@ -1860,6 +1875,7 @@ class CandidElement extends HTMLElement {
     if (!info) return;
     const s = this.state.settings;
     const outfit = resolveOutfit(info, s, "user");
+    const size = sizeForPersona(s);
     const refs = [];
     if (s.yourRef !== "off") {
       let primary = null;
@@ -1886,8 +1902,8 @@ class CandidElement extends HTMLElement {
         appearance: personaLook(info, s),
         name: "candid-frame",
         purpose: "avatar",
-        width: 512,
-        height: 640,
+        width: size.width,
+        height: size.height,
         referenceImages: refs.filter(Boolean).slice(0, 4),
         promptOverrides: [{ id: "avatar:candid-frame", prompt, negativePrompt: personaNegative }],
       }),
@@ -1895,7 +1911,7 @@ class CandidElement extends HTMLElement {
     const webp = await this.toWebp(res.image);
     const saved = await api(`/api/candid/frame/${encodeURIComponent(this.state.chatId)}`, {
       method: "POST",
-      body: JSON.stringify({ side: "persona", base64: webp, width: 512, height: 640, prompt, brief, signature: this.personaSettingsSignature(), messageCount: this.state.messages.length }),
+      body: JSON.stringify({ side: "persona", base64: webp, width: size.width, height: size.height, prompt, brief, signature: this.personaSettingsSignature(), messageCount: this.state.messages.length }),
     });
     this.state.frames.persona = saved.frame;
     this.state.userSrc = webp;
