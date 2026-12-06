@@ -7,8 +7,8 @@
 
 ## Agent surface
 
-- [ ] Candid does not appear in the agent list in conversation settings, so it can be dragged in from the agents panel but cannot be deactivated from where the other agents are enabled and disabled.
-- [ ] Decide whether Candid's settings belong in chat settings alongside the other agent settings rather than behind the call button.
+- [ ] Candid still does not appear in Chat Settings. Conversation mode's Agents section is bespoke (commands, illustrator, calls, long-term memory, custom agents) and renders no generic agent list, so listing Candid there is an Engine change: render a card for each installed agent package that has a chat-settings contribution, with an on/off toggle. The call settings now carry that toggle, so deactivation works (0.1.41).
+- [x] Decided: Candid's settings belong in chat settings alongside the other agents. Blocked on the same Engine change above; the call settings sheet stays as the in-call surface.
 
 ## References
 
