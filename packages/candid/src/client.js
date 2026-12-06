@@ -518,6 +518,10 @@ class CandidElement extends HTMLElement {
       this._overlay.style.display = "block";
       this.resetIfEphemeral();
       this.applyInputHeight();
+      this.positionFrame();
+      this.positionPip();
+      this.positionFrame();
+      this.positionPip();
       if (this._onViewport) this._onViewport();
       return;
     }
@@ -1330,6 +1334,7 @@ class CandidElement extends HTMLElement {
     this._frameScale = scale;
     box.style.width = `${Math.round(natW * scale)}px`;
     box.style.height = `${Math.round(natH * scale)}px`;
+    this.positionFrame();
   }
 
   startFrameResize(event) {
