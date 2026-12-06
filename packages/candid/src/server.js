@@ -259,11 +259,12 @@ export async function activate(context) {
         const request = session.pendingCallRequest || null;
         // A call nobody answered in five minutes is stale, not pending.
         const fresh = request && Date.now() - Number(request.at || 0) < 5 * 60_000;
-        // The banner names the caller, not the chat.
+        // The banner names the caller, not the chat. A character row keeps its
+        // card fields under `data`, so characterInfo is what reads the name.
         const { character } = await chatPeople(chatId).catch(() => ({ character: null }));
         return reply.send({
           callRequest: fresh ? request : null,
-          name: character?.name || session.characterName || "She",
+          name: (character ? characterInfo(character).name : "") || session.characterName || "She",
         });
       });
 
@@ -500,5 +501,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.54" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.55" };
 }
