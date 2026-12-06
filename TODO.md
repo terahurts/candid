@@ -29,22 +29,22 @@
 ## Call view
 
 - [x] Draw the character frame at its native resolution, with a drag grip that resizes the whole image element as a unit. Native unless the frame would not fit the call pane, then it starts fitted; the grip scales from 0.1x to 3x, so 1:1 is reachable. No crop or pan.
-- [ ] Add a way to hang up a video call, returning the chat to plain conversation without disabling the agent.
-- [ ] Show the character's reply status in the call (writing now), matching what ME shows while a reply is being generated.
-- [ ] Let the chat input box be resized vertically, by dragging its top edge or a grip, with the height remembered per chat and sensible limits.
+- [x] Hang up: a red end-call button in the header closes the call, keeps the agent on the chat and says "Call ended."
+- [x] Reply status: three typing dots in the transcript and "She is writing..." in the status line while a reply streams.
+- [x] The chat input resizes vertically by a grip above it, 44px to half the pane, and the height is remembered per chat.
 
 ## Call settings
 
 - [x] Add input boxes for the character's starting outfit and location, so the first frame is seeded from what the user writes rather than only from the card and the wardrobe.
 - [x] Allow a custom refresh interval: an "after X replies" number, instead of only the fixed 2 / 3 / 5 choices.
 - [x] Trigger a persona (user) frame regen from an inline instruction in `=equals=`. Any `=...=` in the message counts, the markers are removed, and the inner text stays so the character can react to it.
-- [ ] Make the Custom size real: the Size dropdown offers Custom but there are no width and height inputs and `readForm` never reads `customWidth`/`customHeight`, so it silently falls back to 768x1024. Add the two fields or drop the option.
+- [x] Custom size is real: Width and Height fields appear when Custom is chosen, clamped to 256-2048.
 - [ ] Let the persona frame render above its fixed 512x640, matching the character frame's size choices.
-- [ ] Let the camera button save the persona frame too, not only the character's.
+- [ ] (Low priority, may not be needed) Let the camera button save the persona frame too, not only the character's.
 - [ ] Give the user side the same camera choices as the character (laptop, phone, phone propped) and the same framing control, instead of a fixed persona camera.
 - [ ] Add a button to inspect and edit the last image prompt before redrawing.
-- [ ] Two ways to confirm a settings change: OK only (no redraw) and OK + redraw.
-- [ ] The "Remember for this chat" checkbox in call settings is never read by `readForm`, so it does nothing. Wire it or remove it.
+- [x] Two ways to confirm: OK saves without a render ("Settings saved."), Apply and redraw saves and draws.
+- [x] "Remember for this chat" is wired: off means the look applies to that call only and the next call starts from defaults, while the frame scale and input height stay.
 
 ## Open questions
 
