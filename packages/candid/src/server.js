@@ -19,6 +19,7 @@ const defaultSession = (chatId) => ({
   imageConnectionId: null,
   conversationConnectionId: null,
   pendingFrameRequest: false,
+  pendingCallRequest: null,
 });
 
 export async function activate(context) {
@@ -252,6 +253,30 @@ export async function activate(context) {
         });
       });
 
+      router.get("/pending/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const session = await getSession(chatId);
+        const request = session.pendingCallRequest || null;
+        // A call nobody answered in five minutes is stale, not pending.
+        const fresh = request && Date.now() - Number(request.at || 0) < 5 * 60_000;
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        return reply.send({
+          callRequest: fresh ? request : null,
+          name: session.characterName || chat?.name || "She",
+        });
+      });
+
+      router.post("/call/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const session = await getSession(chatId);
+        const action = String(req.body?.action || "");
+        if (!["accept", "cancel", "ignore"].includes(action)) {
+          return reply.status(400).send({ error: "action must be accept, cancel or ignore" });
+        }
+        await saveSession(chatId, { ...session, pendingCallRequest: null });
+        return reply.send({ ok: true, action });
+      });
+
       router.post("/brief/:chatId", async (req, reply) => {
         const { chatId } = req.params;
         const { character, persona, characterId, personaId } = await chatPeople(chatId);
@@ -444,6 +469,19 @@ export async function activate(context) {
   });
 
   api.registerConversationCommand?.({
+    commandType: "call_request",
+    tags: ["call_request"],
+    description:
+      "Ask the user to start a Candid video call with you. Use it when you want to call them right now, for example when they say they are free to talk.",
+    async handler({ chatId }) {
+      const session = await getSession(chatId);
+      if (session.pendingCallRequest) return { handled: true, silent: true };
+      await saveSession(chatId, { ...session, pendingCallRequest: { at: Date.now() } });
+      return { handled: true, silent: true };
+    },
+  });
+
+  api.registerConversationCommand?.({
     commandType: "video_frame",
     tags: ["video_frame"],
     description: "Ask Candid for a new camera frame of the character.",
@@ -461,5 +499,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.51" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.52" };
 }

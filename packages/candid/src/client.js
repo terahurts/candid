@@ -85,6 +85,11 @@ class CandidElement extends HTMLElement {
       window.removeEventListener("resize", this._launcherPlace);
       this._launcherPlace = null;
     }
+    if (this._callTimer) {
+      window.clearInterval(this._callTimer);
+      this._callTimer = null;
+    }
+    this.hideCallBanner();
     this._launcher?.remove();
     this._launcher = null;
   }
@@ -265,6 +270,7 @@ class CandidElement extends HTMLElement {
     document.body.appendChild(button);
     this._launcher = button;
     this.placeLauncher();
+    this.startCallPoll();
     if (!this._launcherPlace) {
       this._launcherPlace = () => this.placeLauncher();
       window.addEventListener("resize", this._launcherPlace);
@@ -292,8 +298,114 @@ class CandidElement extends HTMLElement {
     input.style.height = height ? `${Math.round(height)}px` : "";
   }
 
+  startCallPoll() {
+    if (this._callTimer) return;
+    const tick = async () => {
+      if (!this._props?.chatId) return;
+      if (this._overlay && this._overlay.style.display === "block") return;
+      try {
+        const res = await api(`/api/candid/pending/${encodeURIComponent(this._props.chatId)}`);
+        if (res?.callRequest) this.showCallBanner(res.name || "She");
+        else this.hideCallBanner();
+      } catch {
+        /* offline: try again next tick */
+      }
+    };
+    this._callTimer = window.setInterval(tick, 20000);
+    void tick();
+  }
+
+  hideCallBanner() {
+    this._callBanner?.remove();
+    this._callBanner = null;
+  }
+
+  showCallBanner(name) {
+    if (this._overlay && this._overlay.style.display === "block") return;
+    if (this._callBanner) return;
+    const card = document.createElement("div");
+    card.id = "candid-call-banner";
+    card.style.cssText = [
+      "position:fixed",
+      "right:16px",
+      "top:58px",
+      "z-index:71",
+      "width:232px",
+      "box-sizing:border-box",
+      "border-radius:14px",
+      "border:1px solid var(--border, rgba(255,255,255,.18))",
+      "background:var(--card, #14141c)",
+      "color:var(--foreground, #e2e8f0)",
+      "box-shadow:0 12px 32px rgba(0,0,0,.42)",
+      "padding:12px",
+      "font:13px/1.4 system-ui, sans-serif",
+    ].join(";");
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:9px";
+    head.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/></svg>';
+    const label = document.createElement("strong");
+    label.style.cssText = "flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    label.textContent = `${name} is calling`;
+    head.appendChild(label);
+    card.appendChild(head);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:6px";
+    const make = (action, text, primary) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = text;
+      b.dataset.action = action;
+      b.style.cssText = [
+        "flex:1",
+        "padding:7px 8px",
+        "border-radius:8px",
+        "cursor:pointer",
+        "font:600 12px system-ui, sans-serif",
+        primary
+          ? "border:none;background:var(--primary, #f472b6);color:#0b0b12"
+          : "border:1px solid var(--border, rgba(255,255,255,.2));background:transparent;color:var(--foreground, #e2e8f0)",
+      ].join(";");
+      b.addEventListener("click", () => void this.answerCall(action));
+      return b;
+    };
+    row.appendChild(make("accept", "Accept", true));
+    row.appendChild(make("cancel", "Cancel", false));
+    row.appendChild(make("ignore", "Ignore", false));
+    card.appendChild(row);
+    const hint = document.createElement("div");
+    hint.style.cssText = "margin-top:8px;font-size:11px;color:var(--muted-foreground, #94a3b8);line-height:1.35";
+    hint.textContent = "Cancel drops it quietly. Ignore leaves a missed-call note in the chat.";
+    card.appendChild(hint);
+    document.body.appendChild(card);
+    this._callBanner = card;
+  }
+
+  async answerCall(action) {
+    const chatId = this._props?.chatId;
+    if (!chatId) return;
+    this.hideCallBanner();
+    try {
+      if (action === "ignore") {
+        const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        await api(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
+          method: "POST",
+          body: JSON.stringify({ role: "user", content: `[Missed call] Candid call at ${stamp}; you did not answer.` }),
+        });
+      }
+      await api(`/api/candid/call/${encodeURIComponent(chatId)}`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+      if (action === "accept") await this.open();
+    } catch (error) {
+      console.warn("candid: could not answer the call", error);
+    }
+  }
+
   async open() {
     this.showLauncher(false);
+    this.hideCallBanner();
     if (this._overlay) {
       this._overlay.style.display = "block";
       this.resetIfEphemeral();
