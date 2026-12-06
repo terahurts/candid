@@ -59,6 +59,19 @@ https://raw.githubusercontent.com/terahurts/candid/main/merged-catalog.json
 
 and is what the Engine's `MARINARA_AGENT_CATALOG_URL` should point at.
 
+## Installing into a running Engine
+
+A package install only needs a restart, but the Engine's own launcher also
+auto-updates from `staging` on every start, which turns a package-only restart
+into a multi-minute install and build. Use the no-update restart:
+
+```sh
+bash C:/Users/terah/Apps/cmd-wrapper/restart-no-update.sh
+```
+
+It sets `AUTO_UPDATE_ENABLED=false` for that one launch and puts the line back
+afterwards, so a plain `launcherctl restart marinara` still updates the Engine.
+
 ## Notes
 
 - Candid draws stills with the chat's image connection, one at a time.
