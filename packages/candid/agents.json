@@ -8,7 +8,6 @@
     "enabledByDefault": false,
     "category": "misc",
     "runtimeDisabled": true,
-    "libraryHidden": true,
     "modeAllowlist": [
       "conversation"
     ],
