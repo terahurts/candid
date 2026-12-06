@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS = {
   frameScale: null,
   refreshEvery: 0,
   useLastFrame: true,
+  remember: true,
+  inputHeight: 0,
   personaBriefMode: "auto",
   personaBriefNote: "",
   retention: "current",

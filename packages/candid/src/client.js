@@ -319,8 +319,17 @@ class CandidElement extends HTMLElement {
         #candid-overlay .msg-actions .icon-btn svg { width: 14px; height: 14px; }
         #candid-overlay .swipe-label { font-size: 10px; color: rgba(255,255,255,.6); }
         #candid-overlay .msg-edit { width: 100%; min-height: 56px; margin-top: 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #14141c; color: #fff; padding: 8px; font: 13px/1.4 system-ui, sans-serif; resize: vertical; }
-        #candid-overlay .composer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid rgba(255,255,255,.08); background: #0b0b12; }
-        #candid-overlay .composer textarea { flex: 1; min-height: 44px; max-height: 120px; resize: none; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: #14141c; color: #fff; padding: 11px 12px; font: 14px/1.4 system-ui, sans-serif; }
+        #candid-overlay .composer { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid rgba(255,255,255,.08); background: #0b0b12; }
+        #candid-overlay .composer .grip { flex: 0 0 100%; height: 10px; margin: -4px 0 -2px; cursor: ns-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+        #candid-overlay .composer .grip::after { content: ""; width: 40px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); }
+        #candid-overlay .composer .grip:hover::after { background: rgba(255,255,255,.45); }
+        #candid-overlay .typing { display: flex; gap: 4px; align-items: center; padding: 8px 10px; }
+        #candid-overlay .typing span { width: 6px; height: 6px; border-radius: 50%; background: #94a3b8; animation: candid-typing 1.2s infinite ease-in-out; }
+        #candid-overlay .typing span:nth-child(2) { animation-delay: .15s; }
+        #candid-overlay .typing span:nth-child(3) { animation-delay: .3s; }
+        @keyframes candid-typing { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+        #candid-overlay .icon.danger { border-color: rgba(248,113,113,.45); color: #fca5a5; }
+        #candid-overlay .composer textarea { flex: 1; min-height: 44px; max-height: 320px; resize: none; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: #14141c; color: #fff; padding: 11px 12px; font: 14px/1.4 system-ui, sans-serif; }
         #candid-overlay .send { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #f43f5e; color: #fff; font-weight: 700; }
         #candid-overlay .stop { height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #334155; color: #fff; font-weight: 700; }
         #candid-overlay .confirm { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.62); }
@@ -402,7 +411,7 @@ class CandidElement extends HTMLElement {
       </style>
       <div class="top">
         <div class="who"><span class="live">&#9679; LIVE</span><span id="title">Candid</span><span class="sub" id="subtitle"></span></div>
-        <div class="actions"><button class="icon" id="screenshot" title="Save her frame to the gallery" aria-label="Save her frame to the gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"></path><circle cx="12" cy="13" r="3"></circle></svg></button><button class="icon" id="settings">Settings</button><button class="icon" id="reset">Reset</button><button class="icon" id="close">&#215;</button></div>
+        <div class="actions"><button class="icon" id="screenshot" title="Save her frame to the gallery" aria-label="Save her frame to the gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"></path><circle cx="12" cy="13" r="3"></circle></svg></button><button class="icon" id="settings">Settings</button><button class="icon" id="reset">Reset</button><button class="icon danger" id="hangup" title="Hang up" aria-label="Hang up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="2" x2="22" y1="2" y2="22"></line></svg></button><button class="icon" id="close">&#215;</button></div>
       </div>
       <div class="main">
         <section class="video">
@@ -422,7 +431,7 @@ class CandidElement extends HTMLElement {
         <aside class="chat">
           <div class="chat-head"><span id="chat-name">Candid</span><span class="sub" id="chat-status"></span></div>
           <div class="transcript" id="transcript"></div>
-          <div class="composer"><textarea id="input" rows="1" placeholder="Say something..."></textarea><button class="stop" id="stop" style="display:none">Stop</button><button class="send" id="send">Send</button></div>
+          <div class="composer"><div class="grip" id="input-grip" title="Drag up or down to resize the message box"></div><textarea id="input" rows="1" placeholder="Say something..."></textarea><button class="stop" id="stop" style="display:none">Stop</button><button class="send" id="send">Send</button></div>
         </aside>
       </div>
       <div class="setup" id="setup">
@@ -489,6 +498,10 @@ class CandidElement extends HTMLElement {
               <label class="field">Size
                 <select id="size"><option value="720">720p class</option><option value="1080">1080p class</option><option value="custom">Custom</option></select>
               </label>
+              <div id="custom-size" style="display:none;gap:8px">
+                <label class="field">Width <input id="custom-width" type="number" min="256" max="2048" step="16" /></label>
+                <label class="field">Height <input id="custom-height" type="number" min="256" max="2048" step="16" /></label>
+              </div>
               <label class="field">Refresh after replies
                 <input id="refresh-every" type="number" min="0" max="50" step="1" value="0" />
               </label>
@@ -504,7 +517,7 @@ class CandidElement extends HTMLElement {
           </div>
           <div class="setup-actions">
             <button class="ghost" id="defaults">Use defaults</button>
-            <div class="setup-buttons"><button class="ghost" id="preview">Preview prompts</button><button class="ghost" id="setup-cancel">Cancel</button><button class="primary" id="start">Start call</button></div>
+            <div class="setup-buttons"><button class="ghost" id="preview">Preview prompts</button><button class="ghost" id="setup-cancel">Cancel</button><button class="ghost" id="apply" style="display:none">OK</button><button class="primary" id="start">Start call</button></div>
           </div>
         </div>
       </div>
@@ -540,7 +553,12 @@ class CandidElement extends HTMLElement {
       const data = await api(`/api/candid/context/${encodeURIComponent(chatId)}`);
       this.state.context = data;
       this.state.session = data.session;
-      this.state.settings = { ...DEFAULT_SETTINGS, ...(data.session.settings || {}) };
+      const savedSettings = data.session.settings || {};
+      // "Remember for this chat" off means the look was for that call only.
+      this.state.settings =
+        savedSettings.remember === false
+          ? { ...DEFAULT_SETTINGS, remember: false }
+          : { ...DEFAULT_SETTINGS, ...savedSettings };
       this.state.frames = data.session.frames || { character: null, persona: null };
       this.state.lastAssistantCount = data.session.lastFrameAssistantCount || 0;
       const chatName = data.character?.name || data.chat?.name || "Candid";
@@ -739,6 +757,55 @@ class CandidElement extends HTMLElement {
       await this.saveSettings();
       this.refresh("both");
     });
+    // OK saves without spending a render.
+    $("apply", this._overlay).addEventListener("click", async () => {
+      await this.readForm();
+      this.state.setupOpen = false;
+      this.showSetup(false);
+      await this.saveSettings();
+      this.setStatus("Settings saved.");
+    });
+    $("hangup", this._overlay).addEventListener("click", () => {
+      this._overlay.style.display = "none";
+      this.showLauncher(true);
+      this.setStatus("Call ended.");
+    });
+    $("size", this._overlay).addEventListener("change", () => {
+      $("custom-size", this._overlay).style.display =
+        $("size", this._overlay).value === "custom" ? "flex" : "none";
+    });
+    const grip = $("input-grip", this._overlay);
+    const inputBox = $("input", this._overlay);
+    if (grip && inputBox) {
+      let drag = null;
+      grip.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        drag = { y: event.clientY, height: inputBox.offsetHeight };
+        try {
+          grip.setPointerCapture(event.pointerId);
+        } catch {
+          /* synthetic pointer: dragging still works */
+        }
+        event.preventDefault();
+      });
+      grip.addEventListener("pointermove", (event) => {
+        if (!drag) return;
+        const paneHeight = this._overlay.querySelector(".main")?.getBoundingClientRect().height || 600;
+        const max = Math.max(80, Math.min(320, Math.round(paneHeight * 0.5)));
+        const height = Math.min(Math.max(44, drag.height + (drag.y - event.clientY)), max);
+        inputBox.style.height = `${Math.round(height)}px`;
+        drag.height = height;
+        drag.y = event.clientY;
+      });
+      const endDrag = () => {
+        if (!drag) return;
+        drag = null;
+        this.state.settings.inputHeight = Math.round(inputBox.offsetHeight);
+        void this.saveSettings();
+      };
+      grip.addEventListener("pointerup", endDrag);
+      grip.addEventListener("pointercancel", endDrag);
+    }
   }
 
   showSetup(open) {
@@ -746,6 +813,7 @@ class CandidElement extends HTMLElement {
     $("setup", this._overlay).classList.toggle("show", open);
     $("setup-title", this._overlay).textContent = this.state.frames.character ? "Call settings" : "Start a Candid call";
     $("start", this._overlay).textContent = this.state.frames.character ? "Apply and redraw" : "Start call";
+    $("apply", this._overlay).style.display = this.state.frames.character ? "" : "none";
   }
 
   closeSetup() {
@@ -777,6 +845,12 @@ class CandidElement extends HTMLElement {
     $("image-connection", this._overlay).value = this.state.session?.imageConnectionId || "";
     $("chat-connection", this._overlay).value = this.state.session?.conversationConnectionId || "";
     $("last-frame", this._overlay).checked = s.useLastFrame !== false;
+    $("remember", this._overlay).checked = s.remember !== false;
+    $("custom-width", this._overlay).value = String(s.customWidth || 768);
+    $("custom-height", this._overlay).value = String(s.customHeight || 1024);
+    $("custom-size", this._overlay).style.display = s.size === "custom" ? "flex" : "none";
+    const inputBox = $("input", this._overlay);
+    if (inputBox) inputBox.style.height = s.inputHeight ? `${Math.round(s.inputHeight)}px` : "";
     $("agent-on", this._overlay).checked = (this.state.context?.activeAgentIds || []).includes("candid");
     $("quick-framing", this._overlay).value = s.framing;
     this.populateOutfits();
@@ -849,6 +923,15 @@ class CandidElement extends HTMLElement {
       ),
       styleProfileId: $("style-profile", this._overlay).value,
       useLastFrame: $("last-frame", this._overlay).checked,
+      remember: $("remember", this._overlay).checked,
+      customWidth: Math.min(
+        2048,
+        Math.max(256, Number.parseInt($("custom-width", this._overlay).value, 10) || 768),
+      ),
+      customHeight: Math.min(
+        2048,
+        Math.max(256, Number.parseInt($("custom-height", this._overlay).value, 10) || 1024),
+      ),
     };
     this.state.settings = next;
     $("subtitle", this._overlay).textContent = this.cameraLabel(next.herCamera);
@@ -1402,6 +1485,21 @@ class CandidElement extends HTMLElement {
     const send = $("send", this._overlay);
     if (stop) stop.style.display = on ? "" : "none";
     if (send) send.disabled = on;
+    const transcript = $("transcript", this._overlay);
+    let typing = $("typing", this._overlay);
+    if (on) {
+      if (!typing && transcript) {
+        typing = document.createElement("div");
+        typing.id = "typing";
+        typing.className = "typing";
+        typing.innerHTML = "<span></span><span></span><span></span>";
+        transcript.appendChild(typing);
+        transcript.scrollTop = transcript.scrollHeight;
+      }
+      this.setStatus("She is writing...");
+    } else if (typing) {
+      typing.remove();
+    }
   }
 
   /** The Engine keeps a turn running after a stream drops; wait for the saved reply instead of resending. */
