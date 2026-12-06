@@ -39,9 +39,9 @@
 - [x] Allow a custom refresh interval: an "after X replies" number, instead of only the fixed 2 / 3 / 5 choices.
 - [x] Trigger a persona (user) frame regen from an inline instruction in `=equals=`. Any `=...=` in the message counts, the markers are removed, and the inner text stays so the character can react to it.
 - [x] Custom size is real: Width and Height fields appear when Custom is chosen, clamped to 256-2048.
-- [ ] Let the persona frame render above its fixed 512x640, matching the character frame's size choices.
+- [x] The persona renders at the same size classes as the character: 720, 1080 or custom, chosen from their own framing (verified 1152x1536 for bust at 1080).
 - [ ] (Low priority, may not be needed) Let the camera button save the persona frame too, not only the character's.
-- [ ] Give the user side the same camera choices as the character (laptop, phone, phone propped) and the same framing control, instead of a fixed persona camera.
+- [x] The user side has the same cameras (laptop, phone propped, phone handheld) and its own framing control, and both feed the persona prompt and its size.
 - [ ] Add a button to inspect and edit the last image prompt before redrawing.
 - [x] Two ways to confirm: OK saves without a render ("Settings saved."), Apply and redraw saves and draws.
 - [x] "Remember for this chat" is wired: off means the look applies to that call only and the next call starts from defaults, while the frame scale and input height stay.
