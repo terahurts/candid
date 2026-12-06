@@ -573,6 +573,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .msg.user { align-self: flex-end; background: rgba(99,102,241,.32); }
         #candid-overlay .msg .name { display: block; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: rgba(255,255,255,.55); margin-bottom: 3px; text-transform: uppercase; }
         #candid-overlay .msg .body { display: block; }
+        #candid-overlay .msg .body .act { font-style: italic; filter: brightness(70%); }
         #candid-overlay .msg-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; opacity: .4; transition: opacity .15s; }
         #candid-overlay .msg:hover .msg-actions { opacity: 1; }
         #candid-overlay .msg-actions button { height: 22px; padding: 0 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.25); color: #cbd5e1; font: 600 10px/1 system-ui, sans-serif; cursor: pointer; }
@@ -1423,16 +1424,33 @@ class CandidElement extends HTMLElement {
       const text = document.createElement("span");
       text.className = "body";
       const body = stripTags(message.content);
-      text.textContent = (
+      const shown = (
         message.role === "assistant"
           ? stripNamePrefix(body, this.state.context?.character?.name)
           : body
       ).slice(0, 5000);
+      this.fillWithActions(text, shown);
       bubble.append(name, text);
       bubble.appendChild(this.messageActions(message, message.id === lastAssistant?.id, bubble));
       transcript.appendChild(bubble);
     }
     transcript.scrollTop = transcript.scrollHeight;
+  }
+
+  /** `=like this=` stays in the text, italic and dimmed: it is the stage direction. */
+  fillWithActions(el, text) {
+    const pattern = /=([^=\n]{1,400})=/g;
+    let last = 0;
+    let match;
+    while ((match = pattern.exec(text))) {
+      if (match.index > last) el.appendChild(document.createTextNode(text.slice(last, match.index)));
+      const act = document.createElement("span");
+      act.className = "act";
+      act.textContent = match[0];
+      el.appendChild(act);
+      last = match.index + match[0].length;
+    }
+    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
   }
 
   messageActions(message, isLastAssistant, bubble) {
@@ -1712,7 +1730,8 @@ class CandidElement extends HTMLElement {
     const text = input.value.trim();
     if (!text || this.state.streaming) return;
     const parsed = this.parseInstruction(text);
-    const outgoing = parsed.text || text;
+    // Sent exactly as typed, braces and all, so the stage direction stays in the log.
+    const outgoing = text;
     input.value = "";
     this.state.streaming = true;
     this.showStreaming(true);
