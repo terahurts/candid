@@ -259,10 +259,11 @@ export async function activate(context) {
         const request = session.pendingCallRequest || null;
         // A call nobody answered in five minutes is stale, not pending.
         const fresh = request && Date.now() - Number(request.at || 0) < 5 * 60_000;
-        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        // The banner names the caller, not the chat.
+        const { character } = await chatPeople(chatId).catch(() => ({ character: null }));
         return reply.send({
           callRequest: fresh ? request : null,
-          name: session.characterName || chat?.name || "She",
+          name: character?.name || session.characterName || "She",
         });
       });
 
@@ -499,5 +500,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.52" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.53" };
 }
