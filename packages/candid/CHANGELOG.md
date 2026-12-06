@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.62
+
+- Chat text: the words in a `=braced=` run stay in the message but render as a dimmed italic aside (brightness 0.6, inherited colour). The `=` is still stripped from what the model receives, and the run is still used as the one-shot frame instruction.
+
 ## 0.1.28
 
 - Retention: frame files and session documents for deleted chats are swept on activation.
