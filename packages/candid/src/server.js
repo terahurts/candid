@@ -473,7 +473,7 @@ export async function activate(context) {
     commandType: "call_request",
     tags: ["call_request"],
     description:
-      "Ask the user to start a Candid video call with you. Use it when you want to call them right now, for example when they say they are free to talk.",
+      "Ask the user to start a video call with you: a live one-to-one call where you appear on camera and can see them. Use it when you want to call them right now, for example when they say they are free to video-chat. Ask in character, the way a person would, and never mention Candid, the command or its tag.",
     async handler({ chatId }) {
       const session = await getSession(chatId);
       if (session.pendingCallRequest) return { handled: true, silent: true };
@@ -500,5 +500,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.53" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.54" };
 }
