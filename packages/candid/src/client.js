@@ -520,8 +520,6 @@ class CandidElement extends HTMLElement {
       this.applyInputHeight();
       this.positionFrame();
       this.positionPip();
-      this.positionFrame();
-      this.positionPip();
       if (this._onViewport) this._onViewport();
       return;
     }
@@ -852,6 +850,8 @@ class CandidElement extends HTMLElement {
           ? { ...DEFAULT_SETTINGS, remember: false }
           : { ...DEFAULT_SETTINGS, ...savedSettings };
       this.applyInputHeight();
+      this.positionFrame();
+      this.positionPip();
       this.state.frames = data.session.frames || { character: null, persona: null };
       this.state.lastAssistantCount = data.session.lastFrameAssistantCount || 0;
       const chatName = data.character?.name || data.chat?.name || "Candid";
