@@ -24,7 +24,7 @@
 
 ## Layout
 
-- [ ] Let the user choose the chat panel on the left or right in desktop mode.
+- [x] The chat panel can sit on the left or right (0.1.56), chosen per chat in the call settings. The phone layout stays stacked regardless.
 
 ## Call view
 
