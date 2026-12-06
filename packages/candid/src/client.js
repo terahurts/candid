@@ -73,6 +73,11 @@ class CandidElement extends HTMLElement {
       cancelAnimationFrame(this._raf);
       this._raf = null;
     }
+    if (this._areaObserver) {
+      this._areaObserver.disconnect();
+      this._areaObserver = null;
+    }
+    this._viewBound = false;
     this._launcher?.remove();
     this._launcher = null;
   }
@@ -116,7 +121,7 @@ class CandidElement extends HTMLElement {
     this._overlay.id = "candid-overlay";
     this._overlay.innerHTML = `
       <style>
-        #candid-overlay { position: absolute; top: 0; left: 0; z-index: 40; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; }
+        #candid-overlay { position: absolute; inset: 0; z-index: 40; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; }
         #candid-overlay .top { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 56px 0 16px; padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); background: #0b0b12; border-bottom: 1px solid rgba(255,255,255,.08); }
         #candid-overlay .who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
         #candid-overlay .live { color: #fb7185; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
@@ -492,9 +497,39 @@ class CandidElement extends HTMLElement {
     };
     const tick = () => {
       this._raf = requestAnimationFrame(tick);
+    // A hidden tab throttles animation frames, so the size must not depend on
+    // them alone: size once here, and again whenever the chat column changes.
+    if (!this._viewBound) {
+      this._viewBound = true;
+      window.addEventListener("resize", this._onViewport);
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", this._onViewport);
+      if (typeof ResizeObserver !== "undefined") {
+        const area = this.closest(".mari-chat-area");
+        if (area) {
+          this._areaObserver = new ResizeObserver(() => this._onViewport());
+          this._areaObserver.observe(area);
+        }
+      }
+    }
+    this._onViewport();
       this._onViewport();
     };
     this._raf = requestAnimationFrame(tick);
+    // A hidden tab throttles animation frames, so the size must not depend on
+    // them alone: size once here, and again whenever the chat column changes.
+    if (!this._viewBound) {
+      this._viewBound = true;
+      window.addEventListener("resize", this._onViewport);
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", this._onViewport);
+      if (typeof ResizeObserver !== "undefined") {
+        const area = this.closest(".mari-chat-area");
+        if (area) {
+          this._areaObserver = new ResizeObserver(() => this._onViewport());
+          this._areaObserver.observe(area);
+        }
+      }
+    }
+    this._onViewport();
     $("reset", this._overlay).addEventListener("click", () => this.reset());
     $("screenshot", this._overlay).addEventListener("click", () => this.screenshot());
     $("frame-handle", this._overlay).addEventListener("pointerdown", (event) => this.startFrameResize(event));
