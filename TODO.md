@@ -18,9 +18,9 @@
 
 - [ ] Keep chat usable while a frame is rendering: sending must never wait on the image, and the composer stays enabled. This already holds (a reply arrived 4s into a 32s persona render); the only coupling left is the shared status line and the refresh buttons being disabled during that draw.
 
-## Low priority
+## Decided against
 
-- [ ] Show render progress and a cancel for a running frame, from ComfyUI's job API. REST (`/api/jobs`, `/queue`) gives status, timings and a preview; step progress only comes over the `/ws` websocket. The package cannot reach the connection today, so this needs either the Engine surfacing job progress or a permission plus the connection URL.
+- Render progress and cancel: dropped. It only works through ComfyUI's job API, so it would be broken for anyone generating images another way.
 
 ## Layout
 
