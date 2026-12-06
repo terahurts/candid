@@ -72,6 +72,14 @@ bash C:/Users/terah/Apps/cmd-wrapper/restart-no-update.sh
 It sets `AUTO_UPDATE_ENABLED=false` for that one launch and puts the line back
 afterwards, so a plain `launcherctl restart marinara` still updates the Engine.
 
+## Testing the client
+
+Animation frames are throttled in a background browser tab, so anything driven
+by the per-frame layout loop (`_onViewport`) can look correct in a harness tab
+while being broken in a real foreground tab. Test drags, resizes and positions
+in a foreground tab, or call `host._onViewport()` during the gesture to force a
+layout pass.
+
 ## Notes
 
 - Candid draws stills with the chat's image connection, one at a time.
