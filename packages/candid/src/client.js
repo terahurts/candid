@@ -341,6 +341,8 @@ class CandidElement extends HTMLElement {
                 <select id="style-profile"><option value="photorealistic">Photorealistic</option><option value="cinematic">Cinematic</option><option value="anime">Anime</option><option value="digital-painting">Digital Painting</option></select>
               </label>
               <label class="check"><input type="checkbox" id="remember" checked /> Remember for this chat</label>
+              <label class="check"><input type="checkbox" id="agent-on" checked /> Candid on this chat</label>
+              <p class="hint">Turn this off to remove Candid from the chat's agents. The call closes and the launcher hides; add it again from the Agents panel.</p>
               <p class="hint">Auto uses the wardrobe default, then the first item. No outfit uses the card as written.</p>
             </section>
           </div>
@@ -530,6 +532,7 @@ class CandidElement extends HTMLElement {
       }
     }
     this._onViewport();
+    $("agent-on", this._overlay).addEventListener("change", (event) => this.setAgentEnabled(event.target.checked));
     $("reset", this._overlay).addEventListener("click", () => this.reset());
     $("screenshot", this._overlay).addEventListener("click", () => this.screenshot());
     $("frame-handle", this._overlay).addEventListener("pointerdown", (event) => this.startFrameResize(event));
@@ -617,6 +620,7 @@ class CandidElement extends HTMLElement {
     $("image-connection", this._overlay).value = this.state.session?.imageConnectionId || "";
     $("chat-connection", this._overlay).value = this.state.session?.conversationConnectionId || "";
     $("last-frame", this._overlay).checked = s.useLastFrame !== false;
+    $("agent-on", this._overlay).checked = (this.state.context?.activeAgentIds || []).includes("candid");
     $("quick-framing", this._overlay).value = s.framing;
     this.populateOutfits();
   }
@@ -638,6 +642,30 @@ class CandidElement extends HTMLElement {
     };
     fill($("her-outfit", this._overlay), this.state.context?.wardrobe?.character?.items || [], this.state.settings.herOutfit);
     fill($("your-outfit", this._overlay), this.state.context?.wardrobe?.persona?.items || [], this.state.settings.yourOutfit);
+  }
+
+  async setAgentEnabled(enabled) {
+    const chatId = this.state.chatId;
+    const current = Array.isArray(this.state.context?.activeAgentIds) ? this.state.context.activeAgentIds : [];
+    const next = enabled
+      ? Array.from(new Set([...current, "candid"]))
+      : current.filter((id) => id !== "candid");
+    try {
+      await api(`/api/chats/${encodeURIComponent(chatId)}/metadata`, {
+        method: "PATCH",
+        body: JSON.stringify({ activeAgentIds: next }),
+      });
+      if (this.state.context) this.state.context.activeAgentIds = next;
+      if (!enabled) {
+        this.setStatus("Candid removed from this chat.");
+        if (this._launcher) this._launcher.style.display = "none";
+        this.showSetup(false);
+        if (this._overlay) this._overlay.style.display = "none";
+      }
+    } catch (error) {
+      this.setStatus("Could not update the agent list: " + error.message);
+      $("agent-on", this._overlay).checked = !enabled;
+    }
   }
 
   async readForm() {

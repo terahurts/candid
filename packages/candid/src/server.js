@@ -246,6 +246,7 @@ export async function activate(context) {
           persona: persona ? personaInfo(persona) : null,
           wardrobe: { character: characterWardrobe, persona: personaWardrobe },
           session,
+          activeAgentIds: Array.isArray(chatMeta.activeAgentIds) ? chatMeta.activeAgentIds : [],
           imageConnectionId: session.imageConnectionId || chatMeta.imageGenConnectionId || null,
           conversationConnectionId: session.conversationConnectionId || chat.connectionId || null,
         });
@@ -460,5 +461,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.40" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.41" };
 }
