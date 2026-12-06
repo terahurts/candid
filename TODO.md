@@ -25,6 +25,7 @@
 ## Layout
 
 - [x] The chat panel can sit on the left or right (0.1.56), chosen per chat in the call settings. The phone layout stays stacked regardless.
+- [ ] Make both images draggable to set where they sit in the call pane: her frame and your PiP move freely, clamped inside the video area, with their positions remembered per chat. Her resize grip must stay usable while her frame is draggable, and the default stays as it is now.
 
 ## Call view
 
