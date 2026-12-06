@@ -264,10 +264,26 @@ class CandidElement extends HTMLElement {
     }
   }
 
+  /** "Remember for this chat" off: every call starts from the defaults. */
+  resetIfEphemeral() {
+    if (this.state?.settings?.remember !== false) return;
+    this.state.settings = { ...DEFAULT_SETTINGS, remember: false };
+    this.fillForm();
+  }
+
+  applyInputHeight() {
+    const input = $("input", this._overlay);
+    if (!input) return;
+    const height = Number(this.state?.settings?.inputHeight) || 0;
+    input.style.height = height ? `${Math.round(height)}px` : "";
+  }
+
   async open() {
     this.showLauncher(false);
     if (this._overlay) {
       this._overlay.style.display = "block";
+      this.resetIfEphemeral();
+      this.applyInputHeight();
       if (this._onViewport) this._onViewport();
       return;
     }
@@ -559,6 +575,7 @@ class CandidElement extends HTMLElement {
         savedSettings.remember === false
           ? { ...DEFAULT_SETTINGS, remember: false }
           : { ...DEFAULT_SETTINGS, ...savedSettings };
+      this.applyInputHeight();
       this.state.frames = data.session.frames || { character: null, persona: null };
       this.state.lastAssistantCount = data.session.lastFrameAssistantCount || 0;
       const chatName = data.character?.name || data.chat?.name || "Candid";
