@@ -573,7 +573,6 @@ class CandidElement extends HTMLElement {
         #candid-overlay .msg.user { align-self: flex-end; background: rgba(99,102,241,.32); }
         #candid-overlay .msg .name { display: block; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: rgba(255,255,255,.55); margin-bottom: 3px; text-transform: uppercase; }
         #candid-overlay .msg .body { display: block; }
-        #candid-overlay .msg .body .aside { font-style: italic; filter: brightness(.6); }
         #candid-overlay .msg-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; opacity: .4; transition: opacity .15s; }
         #candid-overlay .msg:hover .msg-actions { opacity: 1; }
         #candid-overlay .msg-actions button { height: 22px; padding: 0 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.25); color: #cbd5e1; font: 600 10px/1 system-ui, sans-serif; cursor: pointer; }
@@ -1424,28 +1423,11 @@ class CandidElement extends HTMLElement {
       const text = document.createElement("span");
       text.className = "body";
       const body = stripTags(message.content);
-      const shown = (
+      text.textContent = (
         message.role === "assistant"
           ? stripNamePrefix(body, this.state.context?.character?.name)
           : body
       ).slice(0, 5000);
-      // A user message that carried =braced= instructions shows those words as a
-      // dimmed italic aside. Styling is per-session: the Engine stores the
-      // stripped text, so a reload shows the same words plain.
-      if (message.role === "user" && message.asides?.length) {
-        for (const run of message.asides) {
-          if (!run.aside) {
-            text.append(document.createTextNode(run.text));
-            continue;
-          }
-          const aside = document.createElement("span");
-          aside.className = "aside";
-          aside.textContent = run.text;
-          text.append(aside);
-        }
-      } else {
-        text.textContent = shown;
-      }
       bubble.append(name, text);
       bubble.appendChild(this.messageActions(message, message.id === lastAssistant?.id, bubble));
       transcript.appendChild(bubble);
@@ -1715,30 +1697,6 @@ class CandidElement extends HTMLElement {
     return { text: kept.replace(/[ \t]{2,}/g, " ").trim(), instruction: found.join("; ") };
   }
 
-  /**
-   * Split a typed message into plain runs and `=braced=` runs. The braced words
-   * still travel to the model with the `=` stripped (parseInstruction), but the
-   * transcript shows them as a dimmed, italic aside so you can see what you told
-   * her to do.
-   */
-  splitAsides(text) {
-    const src = String(text || "");
-    const runs = [];
-    const re = /=([^=\n]{1,400})=/g;
-    let last = 0;
-    let match;
-    while ((match = re.exec(src)) !== null) {
-      if (match.index > last) runs.push({ text: src.slice(last, match.index), aside: false });
-      const inner = match[1].trim();
-      if (inner) runs.push({ text: inner, aside: true });
-      last = match.index + match[0].length;
-    }
-    if (last < src.length) runs.push({ text: src.slice(last), aside: false });
-    return runs
-      .map((run) => ({ ...run, text: run.text.replace(/[ \t]{2,}/g, " ") }))
-      .filter((run) => run.text.trim() !== "");
-  }
-
   async quickUserFrame(instruction) {
     if (!this.state.context?.imageConnectionId) return;
     try {
@@ -1758,12 +1716,7 @@ class CandidElement extends HTMLElement {
     input.value = "";
     this.state.streaming = true;
     this.showStreaming(true);
-    this.state.messages.push({
-      id: `local-${Date.now()}`,
-      role: "user",
-      content: outgoing,
-      asides: this.splitAsides(text),
-    });
+    this.state.messages.push({ id: `local-${Date.now()}`, role: "user", content: outgoing });
     this.renderMessages();
     try {
       const body = {
