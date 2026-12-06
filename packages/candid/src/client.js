@@ -217,7 +217,11 @@ class CandidElement extends HTMLElement {
       const rect = button.getBoundingClientRect();
       originX = rect.left;
       originY = rect.top;
-      button.setPointerCapture(event.pointerId);
+      try {
+        button.setPointerCapture(event.pointerId);
+      } catch {
+        /* synthetic or already-released pointer: dragging still works */
+      }
       button.style.cursor = "grabbing";
     });
     button.addEventListener("pointermove", (event) => {
