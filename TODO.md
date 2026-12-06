@@ -42,7 +42,7 @@
 - [x] The persona renders at the same size classes as the character: 720, 1080 or custom, chosen from their own framing (verified 1152x1536 for bust at 1080).
 - [ ] (Low priority, may not be needed) Let the camera button save the persona frame too, not only the character's.
 - [x] The user side has the same cameras (laptop, phone propped, phone handheld) and its own framing control, and both feed the persona prompt and its size.
-- [ ] Add a button to inspect and edit the last image prompt before redrawing.
+- [x] Inspect and edit the image prompt before a draw (0.1.50): her prompt and negative and yours, with Save, Save and redraw, and Reset to generated. Edits are stored per chat.
 - [x] Two ways to confirm: OK saves without a render ("Settings saved."), Apply and redraw saves and draws.
 - [x] "Remember for this chat" is wired: off means the look applies to that call only and the next call starts from defaults, while the frame scale and input height stay.
 
@@ -56,4 +56,4 @@
 
 ## Verification
 
-- [ ] Check that swiping to another reply invalidates the cached brief and redraws the frame to match the swipe being viewed. If `recentMessages` reads the first swipe rather than the active one, fix it.
+- [x] Verified: swiping to another reply and switching the active swipe both regenerate the brief while a repeat call is cached, so `recentMessages` reads the swipe being viewed.
