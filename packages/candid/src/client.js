@@ -161,7 +161,9 @@ class CandidElement extends HTMLElement {
 
   showLauncher(show) {
     if (!this._launcher) return;
-    this._launcher.style.display = show ? "" : "none";
+    // The button lays its icon out with flex; clearing display would drop it
+    // back to block and leave the icon in the corner.
+    this._launcher.style.display = show ? "flex" : "none";
   }
 
   mountLauncher() {
