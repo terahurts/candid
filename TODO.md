@@ -31,6 +31,7 @@
 - [x] Draw the character frame at its native resolution, with a drag grip that resizes the whole image element as a unit. Native unless the frame would not fit the call pane, then it starts fitted; the grip scales from 0.1x to 3x, so 1:1 is reachable. No crop or pan.
 - [ ] Add a way to hang up a video call, returning the chat to plain conversation without disabling the agent.
 - [ ] Show the character's reply status in the call (writing now), matching what ME shows while a reply is being generated.
+- [ ] Let the chat input box be resized vertically, by dragging its top edge or a grip, with the height remembered per chat and sensible limits.
 
 ## Call settings
 
