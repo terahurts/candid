@@ -116,7 +116,7 @@ class CandidElement extends HTMLElement {
     this._overlay.id = "candid-overlay";
     this._overlay.innerHTML = `
       <style>
-        #candid-overlay { position: fixed; inset: 0; z-index: 40; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; }
+        #candid-overlay { position: absolute; top: 0; left: 0; z-index: 40; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; }
         #candid-overlay .top { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 56px 0 16px; padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); background: #0b0b12; border-bottom: 1px solid rgba(255,255,255,.08); }
         #candid-overlay .who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
         #candid-overlay .live { color: #fb7185; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
@@ -347,7 +347,9 @@ class CandidElement extends HTMLElement {
       </div>
       <div class="preview" id="preview-panel"><div class="preview-card"><h2>Prompt preview</h2><pre id="preview-text"></pre><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" id="preview-close">Close</button></div></div></div>
     `;
-    document.body.appendChild(this._overlay);
+    // Inside the chat column's stacking context, so ME's own windows (chat
+    // settings, panels) draw above the call instead of behind it.
+    this.appendChild(this._overlay);
 
     this.state = {
       chatId: this._props.chatId,
@@ -474,8 +476,10 @@ class CandidElement extends HTMLElement {
       const keyboard = Boolean(vv && vv.height < window.innerHeight - 80);
       const top = Math.round(rect.top);
       const style = this._overlay.style;
-      style.left = `${Math.round(rect.left)}px`;
-      style.top = `${top}px`;
+      const block = this._overlay.offsetParent;
+      const origin = block ? block.getBoundingClientRect() : { left: 0, top: 0 };
+      style.left = `${Math.round(rect.left - origin.left)}px`;
+      style.top = `${Math.round(top - origin.top)}px`;
       style.width = `${Math.round(rect.width)}px`;
       style.height = `${keyboard ? Math.max(240, Math.round(vv.height - top)) : Math.round(rect.height)}px`;
       style.right = "auto";
