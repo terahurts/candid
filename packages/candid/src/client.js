@@ -552,9 +552,9 @@ class CandidElement extends HTMLElement {
         #candid-overlay .frame-handle.show { display: flex; }
         #candid-overlay .frame-handle::after { content: "⤡"; font-size: 13px; line-height: 1; }
         #candid-overlay .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); }
-        #candid-overlay .pip { position: absolute; right: 16px; bottom: 70px; width: 160px; height: 200px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #15151f; z-index: 3; cursor: grab; touch-action: none; }
+        #candid-overlay .pip { position: absolute; right: 16px; bottom: 70px; width: 160px; height: 200px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #15151f; z-index: 3; cursor: grab; touch-action: none; user-select: none; }
         #candid-overlay .pip.dragging { cursor: grabbing; }
-        #candid-overlay .pip img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        #candid-overlay .pip img { width: 100%; height: 100%; object-fit: cover; display: none; user-select: none; -webkit-user-drag: none; }
         #candid-overlay .pip img.ready { display: block; }
         #candid-overlay .foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: linear-gradient(to top, rgba(0,0,0,.85), transparent); font-size: 12px; }
         #candid-overlay .foot button, #candid-overlay .foot select { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.8); color: #fff; }
@@ -1006,7 +1006,12 @@ class CandidElement extends HTMLElement {
     $("reset", this._overlay).addEventListener("click", () => this.reset());
     $("screenshot", this._overlay).addEventListener("click", () => this.screenshot());
     this.makeDraggable($("frame-box", this._overlay), "framePoint", () => this.positionFrame());
-    this.makeDraggable(this._overlay.querySelector(".pip"), "pipPoint", () => this.positionPip());
+    const pip = this._overlay.querySelector(".pip");
+    this.makeDraggable(pip, "pipPoint", () => this.positionPip());
+    pip?.addEventListener("dragstart", (event) => event.preventDefault());
+    pip?.querySelectorAll("img").forEach((img) => {
+      img.draggable = false;
+    });
     $("frame-handle", this._overlay).addEventListener("pointerdown", (event) => this.startFrameResize(event));
     $("frame-handle", this._overlay).addEventListener("dblclick", () => {
       this.state.settings.frameScale = null;
