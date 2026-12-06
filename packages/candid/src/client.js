@@ -235,12 +235,21 @@ class CandidElement extends HTMLElement {
       event.preventDefault();
       this.positionLauncher(originX + dx, originY + dy);
     });
+    let suppressClick = false;
     button.addEventListener("pointerup", () => {
       if (!dragging) return;
       dragging = false;
       button.style.cursor = "grab";
       if (moved) {
         this.saveLauncherPoint();
+        suppressClick = true;
+      }
+    });
+    // A real click, from the mouse, the keyboard or a script: after a drag the
+    // click that follows is swallowed.
+    button.addEventListener("click", () => {
+      if (suppressClick) {
+        suppressClick = false;
         return;
       }
       this.open();
@@ -249,12 +258,7 @@ class CandidElement extends HTMLElement {
       dragging = false;
       button.style.cursor = "grab";
     });
-    button.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        this.open();
-      }
-    });
+
     document.body.appendChild(button);
     this._launcher = button;
     this.placeLauncher();
