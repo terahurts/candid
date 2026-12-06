@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS = {
   yourCamera: "laptop",
   yourFraming: "auto",
   customYourFraming: "",
+  chatSide: "right",
   framing: "auto",
   customFraming: "",
   size: "720",

@@ -167,6 +167,13 @@ class CandidElement extends HTMLElement {
     this.positionLauncher(area.right - 8 - 34 - gap - 34, area.top + 8);
   }
 
+  /** Puts the chat pane on the chosen side; the phone layout stays stacked. */
+  applyChatSide() {
+    if (!this._overlay) return;
+    const side = $("chat-side", this._overlay)?.value || this.state?.settings?.chatSide || "right";
+    this._overlay.dataset.chatSide = side === "left" ? "left" : "right";
+  }
+
   showLauncher(show) {
     if (!this._launcher) return;
     // The button lays its icon out with flex; clearing display would drop it
@@ -429,6 +436,10 @@ class CandidElement extends HTMLElement {
         #candid-overlay .icon { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: #e2e8f0; cursor: pointer; }
         #candid-overlay .main { position: absolute; top: calc(56px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; display: flex; min-height: 0; }
         #candid-overlay .video { position: relative; flex: 1; min-width: 0; background: #05050a; overflow: hidden; }
+        @media (min-width: 821px) {
+          #candid-overlay[data-chat-side="left"] .main { flex-direction: row-reverse; }
+          #candid-overlay[data-chat-side="left"] .chat { border-left: 0; border-right: 1px solid rgba(255,255,255,.08); }
+        }
         #candid-overlay .frame-box { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; }
         #candid-overlay .frame-box.ready { display: block; }
         #candid-overlay #char-img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .35s; user-select: none; -webkit-user-drag: none; }
@@ -615,6 +626,9 @@ class CandidElement extends HTMLElement {
               </label>
               <label class="field">Your framing
                 <select id="your-framing"><option value="auto">Auto</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
+              </label>
+              <label class="field">Chat panel
+                <select id="chat-side"><option value="right">Right</option><option value="left">Left</option></select>
               </label>
               <label class="field" id="custom-your-wrap" style="display:none">Custom framing (you)
                 <input id="custom-your-framing" maxlength="300" placeholder="e.g. face and shoulders" />
@@ -911,6 +925,7 @@ class CandidElement extends HTMLElement {
         this.send();
       }
     });
+    $("chat-side", this._overlay).addEventListener("change", () => this.applyChatSide());
     $("your-framing", this._overlay).addEventListener("change", () => {
       $("custom-your-wrap", this._overlay).style.display =
         $("your-framing", this._overlay).value === "custom" ? "" : "none";
@@ -1014,6 +1029,8 @@ class CandidElement extends HTMLElement {
     $("her-appearance", this._overlay).value = s.herAppearance;
     $("your-appearance", this._overlay).value = s.yourAppearance;
     $("your-framing", this._overlay).value = s.yourFraming || "auto";
+    $("chat-side", this._overlay).value = s.chatSide || "right";
+    this.applyChatSide();
     $("custom-your-framing", this._overlay).value = s.customYourFraming || "";
     $("custom-your-wrap", this._overlay).style.display = s.yourFraming === "custom" ? "" : "none";
     $("framing", this._overlay).value = s.framing;
@@ -1089,6 +1106,7 @@ class CandidElement extends HTMLElement {
       herCamera: $("her-camera", this._overlay).value,
       yourCamera: $("your-camera", this._overlay).value,
       yourFraming: $("your-framing", this._overlay).value,
+      chatSide: $("chat-side", this._overlay).value,
       customYourFraming: $("custom-your-framing", this._overlay).value.trim(),
       herRef: $("her-ref", this._overlay).value,
       yourRef: $("your-ref", this._overlay).value,
