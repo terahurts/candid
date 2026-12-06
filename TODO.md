@@ -43,6 +43,7 @@
 - [ ] Give the user side the same camera choices as the character (laptop, phone, phone propped) and the same framing control, instead of a fixed persona camera.
 - [ ] Add a button to inspect and edit the last image prompt before redrawing.
 - [ ] Two ways to confirm a settings change: OK only (no redraw) and OK + redraw.
+- [ ] The "Remember for this chat" checkbox in call settings is never read by `readForm`, so it does nothing. Wire it or remove it.
 
 ## Open questions
 
