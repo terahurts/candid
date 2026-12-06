@@ -271,7 +271,14 @@ class CandidElement extends HTMLElement {
   /** "Remember for this chat" off: every call starts from the defaults. */
   resetIfEphemeral() {
     if (this.state?.settings?.remember !== false) return;
-    this.state.settings = { ...DEFAULT_SETTINGS, remember: false };
+    // The look is the chat's, but the window layout is the user's: keep the
+    // frame scale and the input height across a one-call setting.
+    const keep = {
+      remember: false,
+      inputHeight: this.state.settings.inputHeight,
+      frameScale: this.state.settings.frameScale,
+    };
+    this.state.settings = { ...DEFAULT_SETTINGS, ...keep };
     this.fillForm();
   }
 
