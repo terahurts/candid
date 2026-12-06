@@ -78,8 +78,90 @@ class CandidElement extends HTMLElement {
       this._areaObserver = null;
     }
     this._viewBound = false;
+    if (this._launcherPlace) {
+      window.removeEventListener("resize", this._launcherPlace);
+      this._launcherPlace = null;
+    }
     this._launcher?.remove();
     this._launcher = null;
+  }
+
+  launcherStoreKey() {
+    return `candid:launcher:${this._props?.chatId || "chat"}`;
+  }
+
+  readLauncherPoint() {
+    try {
+      const raw = window.localStorage.getItem(this.launcherStoreKey());
+      if (!raw) return null;
+      const value = JSON.parse(raw);
+      if (!Number.isFinite(value?.x) || !Number.isFinite(value?.y)) return null;
+      return { x: value.x, y: value.y };
+    } catch {
+      return null;
+    }
+  }
+
+  saveLauncherPoint() {
+    if (!this._launcher) return;
+    const rect = this._launcher.getBoundingClientRect();
+    try {
+      window.localStorage.setItem(
+        this.launcherStoreKey(),
+        JSON.stringify({ x: Math.round(rect.left), y: Math.round(rect.top) }),
+      );
+    } catch {
+      /* storage full or disabled: the button still works, it just forgets */
+    }
+  }
+
+  launcherArea() {
+    const area = this.closest(".mari-chat-area") || document.querySelector(".mari-chat-area");
+    if (area) {
+      const rect = area.getBoundingClientRect();
+      if (rect.width > 80 && rect.height > 80) return rect;
+    }
+    return {
+      left: 0,
+      top: 0,
+      width: window.innerWidth,
+      height: window.innerHeight,
+      right: window.innerWidth,
+      bottom: window.innerHeight,
+    };
+  }
+
+  positionLauncher(x, y) {
+    if (!this._launcher) return;
+    const area = this.launcherArea();
+    const size = this._launcher.offsetWidth || 34;
+    const margin = 8;
+    const left = Math.min(Math.max(x, area.left + margin), area.right - size - margin);
+    const top = Math.min(Math.max(y, area.top + margin), area.bottom - size - margin);
+    const style = this._launcher.style;
+    style.left = `${Math.round(left)}px`;
+    style.top = `${Math.round(top)}px`;
+    style.right = "auto";
+    style.bottom = "auto";
+  }
+
+  placeLauncher() {
+    if (!this._launcher) return;
+    const stored = this.readLauncherPoint();
+    if (stored) {
+      this.positionLauncher(stored.x, stored.y);
+      return;
+    }
+    // Default: the slot beside the Engine's own Chat Settings bubble, 8px in
+    // from the top right corner of the chat column and 34px square like it.
+    const area = this.launcherArea();
+    const gap = 6;
+    this.positionLauncher(area.right - 8 - 34 - gap - 34, area.top + 8);
+  }
+
+  showLauncher(show) {
+    if (!this._launcher) return;
+    this._launcher.style.display = show ? "" : "none";
   }
 
   mountLauncher() {
@@ -88,28 +170,96 @@ class CandidElement extends HTMLElement {
     const button = document.createElement("button");
     button.id = "candid-launcher";
     button.type = "button";
-    button.title = "Open the Candid video call";
-    button.textContent = "Candid";
-    Object.assign(button.style, {
-      position: "fixed",
-      right: "16px",
-      bottom: "96px",
-      zIndex: "9989",
-      padding: "10px 14px",
-      borderRadius: "999px",
-      border: "1px solid rgba(255,255,255,.22)",
-      background: "rgba(14,14,20,.92)",
-      color: "#fff",
-      font: "600 13px/1 system-ui, sans-serif",
-      cursor: "pointer",
-      boxShadow: "0 8px 30px rgba(0,0,0,.35)",
+    button.title = "Start a Candid call";
+    button.setAttribute("aria-label", "Start a Candid call");
+    button.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>';
+    button.style.cssText = [
+      "position:fixed",
+      "left:0",
+      "top:0",
+      "z-index:70",
+      "width:34px",
+      "height:34px",
+      "padding:0",
+      "display:flex",
+      "align-items:center",
+      "justify-content:center",
+      "border-radius:10px",
+      "border:1px solid var(--border, rgba(255,255,255,.18))",
+      "background:var(--card, #14141c)",
+      "color:var(--foreground, #e2e8f0)",
+      "cursor:grab",
+      "touch-action:none",
+      "box-shadow:0 6px 18px rgba(0,0,0,.28)",
+      "transition:background .12s ease, color .12s ease",
+    ].join(";");
+    const icon = button.querySelector("svg");
+    if (icon) icon.style.cssText = "width:16px;height:16px;display:block";
+    button.addEventListener("mouseenter", () => {
+      button.style.background = "var(--accent, rgba(255,255,255,.1))";
     });
-    button.addEventListener("click", () => this.open());
+    button.addEventListener("mouseleave", () => {
+      button.style.background = "var(--card, #14141c)";
+    });
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let originX = 0;
+    let originY = 0;
+    button.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      dragging = true;
+      moved = false;
+      startX = event.clientX;
+      startY = event.clientY;
+      const rect = button.getBoundingClientRect();
+      originX = rect.left;
+      originY = rect.top;
+      button.setPointerCapture(event.pointerId);
+      button.style.cursor = "grabbing";
+    });
+    button.addEventListener("pointermove", (event) => {
+      if (!dragging) return;
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+      if (!moved && Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      if (!moved) return;
+      event.preventDefault();
+      this.positionLauncher(originX + dx, originY + dy);
+    });
+    button.addEventListener("pointerup", () => {
+      if (!dragging) return;
+      dragging = false;
+      button.style.cursor = "grab";
+      if (moved) {
+        this.saveLauncherPoint();
+        return;
+      }
+      this.open();
+    });
+    button.addEventListener("pointercancel", () => {
+      dragging = false;
+      button.style.cursor = "grab";
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        this.open();
+      }
+    });
     document.body.appendChild(button);
     this._launcher = button;
+    this.placeLauncher();
+    if (!this._launcherPlace) {
+      this._launcherPlace = () => this.placeLauncher();
+      window.addEventListener("resize", this._launcherPlace);
+    }
   }
 
   async open() {
+    this.showLauncher(false);
     if (this._overlay) {
       this._overlay.style.display = "block";
       if (this._onViewport) this._onViewport();
@@ -417,6 +567,7 @@ class CandidElement extends HTMLElement {
   bind() {
     $("close", this._overlay).addEventListener("click", () => {
       this._overlay.style.display = "none";
+      this.showLauncher(true);
     });
     $("settings", this._overlay).addEventListener("click", () => {
       this.fillForm();
