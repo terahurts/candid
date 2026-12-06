@@ -1917,7 +1917,14 @@ class CandidElement extends HTMLElement {
   }
 
   resetPromptOverrides() {
-    delete this.state.settings.promptOverrides;
+    // The settings route merges, so a deleted key would come straight back from
+    // the saved session: empty strings mean "use the generated prompt".
+    this.state.settings.promptOverrides = {
+      character: "",
+      characterNegative: "",
+      persona: "",
+      personaNegative: "",
+    };
     $("preview-panel", this._overlay).classList.remove("show");
     this.setStatus("Prompt back to generated.");
     void this.saveSettings();
