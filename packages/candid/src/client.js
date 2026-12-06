@@ -176,6 +176,7 @@ class CandidElement extends HTMLElement {
       if (event.button !== 0) return;
       const rect = el.getBoundingClientRect();
       drag = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
+      this._draggingEl = el;
       try {
         el.setPointerCapture(event.pointerId);
       } catch {
@@ -208,6 +209,7 @@ class CandidElement extends HTMLElement {
       if (!drag) return;
       const moved = drag.moved;
       drag = null;
+      this._draggingEl = null;
       el.classList.remove("dragging");
       if (!moved) return;
       this.state.settings[settingKey] = {
@@ -219,6 +221,7 @@ class CandidElement extends HTMLElement {
     el.addEventListener("pointerup", finish);
     el.addEventListener("pointercancel", () => {
       drag = null;
+      if (this._draggingEl === el) this._draggingEl = null;
       el.classList.remove("dragging");
     });
     el.addEventListener("dblclick", () => {
@@ -230,6 +233,7 @@ class CandidElement extends HTMLElement {
 
   positionFrame() {
     const box = $("frame-box", this._overlay);
+    if (box && this._draggingEl === box) return;
     const video = this._overlay?.querySelector(".video");
     if (!box || !video) return;
     const point = this.state.settings?.framePoint;
@@ -249,6 +253,7 @@ class CandidElement extends HTMLElement {
 
   positionPip() {
     const pip = this._overlay?.querySelector(".pip");
+    if (pip && this._draggingEl === pip) return;
     const video = this._overlay?.querySelector(".video");
     if (!pip || !video) return;
     const point = this.state.settings?.pipPoint;
