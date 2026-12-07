@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS = {
   yourFraming: "auto",
   customYourFraming: "",
   chatSide: "right",
+  chatWidth: null,
   framePoint: null,
   pipPoint: null,
   framing: "auto",

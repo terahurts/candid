@@ -273,6 +273,55 @@ class CandidElement extends HTMLElement {
     pip.style.bottom = "auto";
   }
 
+  /** The chat pane keeps whatever width the user dragged it to, per chat. */
+  applyChatWidth() {
+    const chat = this._overlay?.querySelector(".chat");
+    const main = this._overlay?.querySelector(".main");
+    if (!chat || !main) return;
+    const width = Number(this.state.settings?.chatWidth);
+    if (!width || window.innerWidth <= 820) {
+      chat.style.flex = "";
+      chat.style.width = "";
+      return;
+    }
+    const max = Math.max(280, main.getBoundingClientRect().width - 320);
+    const clamped = Math.max(280, Math.min(width, max));
+    chat.style.flex = `0 0 ${Math.round(clamped)}px`;
+    chat.style.width = `${Math.round(clamped)}px`;
+  }
+
+  startChatResize(event) {
+    event.preventDefault();
+    const chat = this._overlay?.querySelector(".chat");
+    const main = this._overlay?.querySelector(".main");
+    const split = $("split", this._overlay);
+    if (!chat || !main) return;
+    const mainRect = main.getBoundingClientRect();
+    const leftSide = this.state.settings.chatSide === "left";
+    split.classList.add("dragging");
+    this._resizingChat = true;
+    const widthFor = (clientX) => {
+      const raw = leftSide ? clientX - mainRect.left : mainRect.right - clientX;
+      return Math.round(Math.max(280, Math.min(raw, mainRect.width - 320)));
+    };
+    const move = (moveEvent) => {
+      const width = widthFor(moveEvent.clientX);
+      chat.style.flex = `0 0 ${width}px`;
+      chat.style.width = `${width}px`;
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      split.classList.remove("dragging");
+      this._resizingChat = false;
+      const width = Number.parseInt(chat.style.width, 10);
+      this.state.settings.chatWidth = Number.isFinite(width) ? width : null;
+      void this.saveSettings();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
   /** Puts the chat pane on the chosen side; the phone layout stays stacked. */
   applyChatSide() {
     if (!this._overlay) return;
@@ -525,6 +574,7 @@ class CandidElement extends HTMLElement {
       this.applyInputHeight();
       this.positionFrame();
       this.positionPip();
+      this.applyChatWidth();
       if (this._onViewport) this._onViewport();
       return;
     }
@@ -563,6 +613,10 @@ class CandidElement extends HTMLElement {
         #candid-overlay .pip img.ready { display: block; }
         #candid-overlay .foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: linear-gradient(to top, rgba(0,0,0,.85), transparent); font-size: 12px; }
         #candid-overlay .foot button, #candid-overlay .foot select { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.8); color: #fff; }
+        #candid-overlay .split { flex: 0 0 9px; position: relative; cursor: col-resize; touch-action: none; z-index: 6; display: none; }
+        #candid-overlay .split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: rgba(255,255,255,.07); }
+        #candid-overlay .split:hover::after, #candid-overlay .split.dragging::after { background: rgba(255,255,255,.22); }
+        @media (min-width: 821px) { #candid-overlay .split { display: block; } }
         #candid-overlay .chat { width: 390px; flex: 0 0 390px; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #0f0f16; border-left: 1px solid rgba(255,255,255,.08); }
         #candid-overlay .chat-head { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
         #candid-overlay .transcript { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
@@ -697,6 +751,7 @@ class CandidElement extends HTMLElement {
             <span id="status">Ready.</span>
           </div>
         </section>
+        <div class="split" id="split" title="Drag to resize the chat. Double-click to reset."></div>
         <aside class="chat">
           <div class="chat-head"><span id="chat-name">Candid</span><span class="sub" id="chat-status"></span></div>
           <div class="transcript" id="transcript"></div>
@@ -858,6 +913,7 @@ class CandidElement extends HTMLElement {
       this.applyInputHeight();
       this.positionFrame();
       this.positionPip();
+      this.applyChatWidth();
       this.state.frames = data.session.frames || { character: null, persona: null };
       this.state.lastAssistantCount = data.session.lastFrameAssistantCount || 0;
       const chatName = data.character?.name || data.chat?.name || "Candid";
@@ -972,6 +1028,7 @@ class CandidElement extends HTMLElement {
         else this.positionFrame();
       }
       this.positionPip();
+      if (!this._resizingChat) this.applyChatWidth();
     };
     const tick = () => {
       this._raf = requestAnimationFrame(tick);
@@ -1048,6 +1105,12 @@ class CandidElement extends HTMLElement {
       }
     });
     $("chat-side", this._overlay).addEventListener("change", () => this.applyChatSide());
+    $("split", this._overlay).addEventListener("pointerdown", (event) => this.startChatResize(event));
+    $("split", this._overlay).addEventListener("dblclick", () => {
+      this.state.settings.chatWidth = null;
+      this.applyChatWidth();
+      void this.saveSettings();
+    });
     $("your-framing", this._overlay).addEventListener("change", () => {
       $("custom-your-wrap", this._overlay).style.display =
         $("your-framing", this._overlay).value === "custom" ? "" : "none";
