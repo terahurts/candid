@@ -285,14 +285,23 @@ class CandidElement extends HTMLElement {
     // The saved request carries what the reply really saw; the live build is the fallback.
     const targetId = messageId || (current ? null : this.lastAssistantId());
     try {
-      const request = targetId ? { messageId: targetId } : { current: true };
-      const res = await fetch(`/api/chats/${encodeURIComponent(this.state.chatId)}/peek-prompt`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
-        credentials: "include",
-        body: JSON.stringify(request),
-      });
-      const data = await res.json().catch(() => ({}));
+      const ask = (body) =>
+        fetch(`/api/chats/${encodeURIComponent(this.state.chatId)}/peek-prompt`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
+          credentials: "include",
+          body: JSON.stringify(body),
+        });
+      let res = await ask(targetId ? { messageId: targetId } : { current: true });
+      let data = await res.json().catch(() => ({}));
+      // A turn with no saved request is not an error: build the context instead, and say so.
+      if (!res.ok && targetId) {
+        res = await ask({ current: true });
+        data = await res.json().catch(() => ({}));
+        this._peekFallback = true;
+      } else {
+        this._peekFallback = false;
+      }
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       const messages = data?.messages || [];
       const info = data?.generationInfo || {};
@@ -317,7 +326,7 @@ class CandidElement extends HTMLElement {
       }
       const note = document.createElement("div");
       note.className = "peek-note";
-      note.textContent = targetId
+      note.textContent = targetId && !this._peekFallback
         ? data?.source === "cached" || data?.exact === true
           ? "The request as it was sent for this reply. Saved before any summary or hiding that ran after it, so it can still hold messages left out now."
           : "No saved model request was available for this reply, so this is a live best-effort preview assembled without sending."
