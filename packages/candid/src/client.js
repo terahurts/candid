@@ -1535,8 +1535,9 @@ class CandidElement extends HTMLElement {
     const every = Number(this.state.settings?.refreshEvery) || 0;
     if (every <= 0) return "Manual refresh only";
     const count = this.state.messages.filter((m) => m.role === "assistant").length;
-    const left = Math.max(0, every - (count - (Number(this.state.lastAssistantCount) || 0)));
-    if (left <= 0) return "Frame due";
+    const gap = count - (Number(this.state.lastAssistantCount) || 0);
+    const left = every - gap;
+    if (left <= 0) return "Next frame on her next reply";
     return `Next frame in ${left} repl${left === 1 ? "y" : "ies"}`;
   }
 
