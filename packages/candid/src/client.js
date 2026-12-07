@@ -241,6 +241,7 @@ class CandidElement extends HTMLElement {
       box.style.left = "50%";
       box.style.top = "50%";
       box.style.transform = "translate(-50%, -50%)";
+      this.positionHandle();
       return;
     }
     const pane = video.getBoundingClientRect();
@@ -249,6 +250,22 @@ class CandidElement extends HTMLElement {
     box.style.left = `${Math.round(x)}px`;
     box.style.top = `${Math.round(y)}px`;
     box.style.transform = "none";
+    this.positionHandle();
+  }
+
+  /** Keep the resize grip on the frame's own outside corner, wherever the frame has been dragged. */
+  positionHandle() {
+    const box = $("frame-box", this._overlay);
+    const handle = $("frame-handle", this._overlay);
+    const video = this._overlay?.querySelector(".video");
+    if (!box || !handle || !video) return;
+    const pane = video.getBoundingClientRect();
+    const rect = box.getBoundingClientRect();
+    const size = handle.offsetWidth || 24;
+    const x = Math.min(Math.max(rect.right - pane.left - size / 2, 0), Math.max(0, pane.width - size));
+    const y = Math.min(Math.max(rect.bottom - pane.top - size / 2, 0), Math.max(0, pane.height - size));
+    handle.style.left = `${Math.round(x)}px`;
+    handle.style.top = `${Math.round(y)}px`;
   }
 
   positionPip() {
@@ -798,11 +815,11 @@ class CandidElement extends HTMLElement {
     this._overlay.innerHTML = `
       <style>
         #candid-overlay { position: absolute; inset: 0; z-index: 40; display: block; background: #08080c; color: #f8fafc; font-family: system-ui, sans-serif; }
-        #candid-overlay .top { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 56px 0 16px; padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); background: #0b0b12; border-bottom: 1px solid rgba(255,255,255,.08); }
-        #candid-overlay .who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+        #candid-overlay .top { position: relative; height: 56px; display: flex; align-items: center; padding: 0 16px; padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); background: #0b0b12; border-bottom: 1px solid rgba(255,255,255,.08); }
+        #candid-overlay .who { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-right: auto; position: relative; z-index: 1; }
         #candid-overlay .live { color: #fb7185; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
         #candid-overlay .sub { color: #94a3b8; font-size: 12px; }
-        #candid-overlay .actions { display: flex; gap: 8px; }
+        #candid-overlay .actions { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; z-index: 2; }
         #candid-overlay .actions .icon svg { width: 15px; height: 15px; display: block; }
         #candid-overlay .icon { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: #e2e8f0; cursor: pointer; }
         #candid-overlay .main { position: absolute; top: calc(56px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; display: flex; min-height: 0; }
@@ -816,7 +833,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .frame-box.ready { display: block; }
         #candid-overlay #char-img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .35s; user-select: none; -webkit-user-drag: none; }
         #candid-overlay #char-img.ready { opacity: 1; }
-        #candid-overlay .frame-handle { position: absolute; left: 12px; bottom: 78px; z-index: 6; width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(255,255,255,.55); background: rgba(10,10,16,.7); color: #fff; cursor: nesw-resize; display: none; align-items: center; justify-content: center; touch-action: none; }
+        #candid-overlay .frame-handle { position: absolute; left: 12px; top: 12px; z-index: 6; width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(255,255,255,.55); background: rgba(10,10,16,.7); color: #fff; cursor: nwse-resize; display: none; align-items: center; justify-content: center; touch-action: none; }
         #candid-overlay .frame-handle.show { display: flex; }
         #candid-overlay .frame-handle::after { content: "⤡"; font-size: 13px; line-height: 1; }
         #candid-overlay .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); }
@@ -880,6 +897,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .msg-actions .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; padding: 0; }
         #candid-overlay .msg-actions .icon-btn svg { width: 14px; height: 14px; }
         #candid-overlay .swipe-label { font-size: 10px; color: rgba(255,255,255,.6); }
+        #candid-overlay .msg.editing { max-width: 100%; width: 100%; }
         #candid-overlay .msg-edit { width: 100%; min-height: 56px; margin-top: 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #14141c; color: #fff; padding: 8px; font: 13px/1.4 system-ui, sans-serif; resize: vertical; }
         #candid-overlay .composer { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid rgba(255,255,255,.08); background: #0b0b12; }
         #candid-overlay .composer .grip { flex: 0 0 100%; height: 10px; margin: -4px 0 -2px; cursor: ns-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
@@ -933,7 +951,7 @@ class CandidElement extends HTMLElement {
           #candid-overlay .who { min-width: 0; gap: 8px; }
           #candid-overlay #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
           #candid-overlay .who .sub { display: none; }
-          #candid-overlay .actions { flex: 0 0 auto; gap: 6px; }
+          #candid-overlay .actions { position: static; transform: none; margin-left: auto; gap: 6px; }
           #candid-overlay .icon { height: 40px; padding: 0 9px; }
           #candid-overlay .main { flex-direction: column; }
           #candid-overlay .video { flex: 0 0 40%; min-height: 180px; }
@@ -1013,12 +1031,13 @@ class CandidElement extends HTMLElement {
             <button id="refresh">Refresh both</button>
             <button id="refresh-cancel" title="Cancel the current refresh" style="display:none">Cancel</button>
             <button id="rails-toggle" title="Show the camera and framing controls">Cameras</button>
+            <span class="sub" id="cadence"></span>
             <span id="status">Ready.</span>
           </div>
         </section>
         <div class="split" id="split" title="Drag to resize the chat. Double-click to reset."></div>
         <aside class="chat">
-          <div class="chat-head"><span id="chat-name">Candid</span><span class="sub" id="chat-status"></span><button id="peek-open" title="Peek at the prompt the Engine would send">Peek</button></div>
+          <div class="chat-head"><span id="chat-name">Candid</span><span class="sub" id="chat-status"></span></div>
           <div class="peek" id="peek">
             <div class="peek-card">
               <div class="peek-top"><strong>Assembled prompt</strong><span class="meta" id="peek-meta"></span><span class="grow"></span>
@@ -1410,11 +1429,6 @@ class CandidElement extends HTMLElement {
       }
     });
     $("chat-side", this._overlay).addEventListener("change", () => this.applyChatSide());
-    $("peek-open", this._overlay).addEventListener("click", () => this.peekPrompt());
-    $("peek-close", this._overlay).addEventListener("click", () => this.closePeek());
-    $("peek-copy", this._overlay).addEventListener("click", () => this.copyPeek());
-    $("peek-sent", this._overlay).addEventListener("click", () => this.peekPrompt(this.lastAssistantId() || null, false));
-    $("peek-current", this._overlay).addEventListener("click", () => this.peekPrompt(null, true));
     $("split", this._overlay).addEventListener("pointerdown", (event) => this.startChatResize(event));
     $("split", this._overlay).addEventListener("dblclick", () => {
       this.state.settings.chatWidth = null;
@@ -1427,6 +1441,10 @@ class CandidElement extends HTMLElement {
       this.fillForm();
     });
     $("preview", this._overlay).addEventListener("click", () => this.preview());
+    $("peek-close", this._overlay)?.addEventListener("click", () => this.closePeek());
+    $("peek-copy", this._overlay)?.addEventListener("click", () => this.copyPeek());
+    $("peek-sent", this._overlay)?.addEventListener("click", () => this.peekPrompt(this.lastAssistantId() || null, false));
+    $("peek-current", this._overlay)?.addEventListener("click", () => this.peekPrompt(null, true));
     $("prompt-open", this._overlay).addEventListener("click", () => this.preview());
     $("preview-save", this._overlay).addEventListener("click", () => this.savePromptOverrides(false));
     $("preview-draw", this._overlay).addEventListener("click", () => this.savePromptOverrides(true));
@@ -1509,6 +1527,22 @@ class CandidElement extends HTMLElement {
 
   setStatus(text) {
     $("status", this._overlay).textContent = text;
+    this.renderCadence();
+  }
+
+  /** Frames refresh on replies, so the only honest countdown is replies remaining. */
+  cadenceText() {
+    const every = Number(this.state.settings?.refreshEvery) || 0;
+    if (every <= 0) return "Manual refresh only";
+    const count = this.state.messages.filter((m) => m.role === "assistant").length;
+    const left = Math.max(0, every - (count - (Number(this.state.lastAssistantCount) || 0)));
+    if (left <= 0) return "Frame due";
+    return `Next frame in ${left} repl${left === 1 ? "y" : "ies"}`;
+  }
+
+  renderCadence() {
+    const el = $("cadence", this._overlay);
+    if (el) el.textContent = this.cadenceText();
   }
 
   fillForm() {
@@ -1915,6 +1949,7 @@ class CandidElement extends HTMLElement {
     if (bubble.querySelector("textarea")) return;
     const body = bubble.querySelector(".body");
     if (!body) return;
+    bubble.classList.add("editing");
     const area = document.createElement("textarea");
     area.className = "msg-edit";
     area.value = message.content || "";
@@ -2311,8 +2346,10 @@ class CandidElement extends HTMLElement {
     const count = this.state.messages.filter((m) => m.role === "assistant").length;
     if (count - this.state.lastAssistantCount >= this.state.settings.refreshEvery) {
       this.state.lastAssistantCount = count;
+      this.renderCadence();
       this.refresh("both");
     }
+    this.renderCadence();
   }
 
   personaSettingsSignature() {

@@ -13,6 +13,8 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 ## Chat awareness
 
 - [ ] Make the character aware, through context, of the `=braces=` markers and what they do, so she can write a view change in a reply and have that frame redraw on demand.
+- [ ] Character redraws must be switchable off by the user: a draw request on every reply will annoy before long. The toggle belongs on the main screen, not buried in settings.
+- [ ] With that toggle off, the `=braced=` text stays in the message and is still rendered italic at 70%, the way a view-change note reads, but nothing is drawn.
 
 ## Idle redraw
 
