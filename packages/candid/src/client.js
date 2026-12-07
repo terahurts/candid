@@ -262,8 +262,8 @@ class CandidElement extends HTMLElement {
     const pane = video.getBoundingClientRect();
     const rect = box.getBoundingClientRect();
     const size = handle.offsetWidth || 24;
-    const x = Math.min(Math.max(rect.right - pane.left - size / 2, 0), Math.max(0, pane.width - size));
-    const y = Math.min(Math.max(rect.bottom - pane.top - size / 2, 0), Math.max(0, pane.height - size));
+    const x = Math.min(Math.max(rect.right - pane.left - size * 0.25, 0), Math.max(0, pane.width - size));
+    const y = Math.min(Math.max(rect.bottom - pane.top - size * 0.25, 0), Math.max(0, pane.height - size));
     handle.style.left = `${Math.round(x)}px`;
     handle.style.top = `${Math.round(y)}px`;
   }
