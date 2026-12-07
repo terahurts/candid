@@ -897,7 +897,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .msg-actions .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; padding: 0; }
         #candid-overlay .msg-actions .icon-btn svg { width: 14px; height: 14px; }
         #candid-overlay .swipe-label { font-size: 10px; color: rgba(255,255,255,.6); }
-        #candid-overlay .msg.editing { max-width: 100%; width: 100%; }
+        #candid-overlay .msg.editing { max-width: 100%; width: 100%; padding-left: 0; padding-right: 0; }
         #candid-overlay .msg-edit { width: 100%; min-height: 56px; margin-top: 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #14141c; color: #fff; padding: 8px; font: 13px/1.4 system-ui, sans-serif; resize: vertical; }
         #candid-overlay .composer { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid rgba(255,255,255,.08); background: #0b0b12; }
         #candid-overlay .composer .grip { flex: 0 0 100%; height: 10px; margin: -4px 0 -2px; cursor: ns-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
