@@ -273,6 +273,74 @@ class CandidElement extends HTMLElement {
     pip.style.bottom = "auto";
   }
 
+  /** Read-only look at the parts the Engine would inject for this chat's next reply. */
+  async peekPrompt() {
+    const panel = $("peek", this._overlay);
+    const body = $("peek-body", this._overlay);
+    const meta = $("peek-meta", this._overlay);
+    panel.classList.add("show");
+    body.textContent = "Reading the prompt...";
+    meta.textContent = "";
+    try {
+      const res = await fetch("/api/generate/dryRun", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
+        credentials: "include",
+        body: JSON.stringify({ chatId: this.state.chatId, returnPrompt: true, streaming: false }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const messages = data?.prompt?.messages || [];
+      const parameters = data?.parameters || {};
+      meta.textContent = [parameters.provider, parameters.model].filter(Boolean).join(" / ");
+      body.textContent = "";
+      if (!messages.length) {
+        body.textContent = "The Engine returned no prompt messages.";
+        return;
+      }
+      for (const message of messages) {
+        body.appendChild(this.peekRow(message));
+      }
+    } catch (error) {
+      body.textContent = "Could not read the prompt: " + error.message;
+    }
+  }
+
+  peekRow(message) {
+    const row = document.createElement("div");
+    row.className = "peek-msg";
+    const head = document.createElement("div");
+    head.className = "peek-head-row";
+    const labels = (message.parts || [])
+      .map((part) => `${part.label}${Number.isFinite(part.depth) ? " @" + part.depth : ""}`)
+      .filter(Boolean);
+    head.textContent = [message.role, ...labels].join(" \u00b7 ");
+    const text = document.createElement("pre");
+    text.className = "peek-text";
+    const content = String(message.content ?? "");
+    const parts = [...(message.parts || [])].sort((a, b) => a.start - b.start);
+    let at = 0;
+    for (const part of parts) {
+      const start = Math.max(at, Number(part.start) || 0);
+      const end = Math.min(content.length, Number(part.end) || 0);
+      if (end <= start) continue;
+      if (start > at) text.appendChild(document.createTextNode(content.slice(at, start)));
+      const mark = document.createElement("span");
+      mark.className = "peek-mark";
+      mark.title = part.label || "injected";
+      mark.textContent = content.slice(start, end);
+      text.appendChild(mark);
+      at = end;
+    }
+    if (at < content.length) text.appendChild(document.createTextNode(content.slice(at)));
+    row.append(head, text);
+    return row;
+  }
+
+  closePeek() {
+    $("peek", this._overlay)?.classList.remove("show");
+  }
+
   /** The chat pane keeps whatever width the user dragged it to, per chat. */
   applyChatWidth() {
     const chat = this._overlay?.querySelector(".chat");
@@ -618,6 +686,16 @@ class CandidElement extends HTMLElement {
         #candid-overlay .split:hover::after, #candid-overlay .split.dragging::after { background: rgba(255,255,255,.22); }
         @media (min-width: 821px) { #candid-overlay .split { display: block; } }
         #candid-overlay .chat { width: 390px; flex: 0 0 390px; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #0f0f16; border-left: 1px solid rgba(255,255,255,.08); }
+        #candid-overlay .peek { position: absolute; inset: 0; display: none; flex-direction: column; background: #0b0b12; z-index: 4; }
+        #candid-overlay .peek.show { display: flex; }
+        #candid-overlay .peek-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 12px; color: rgba(255,255,255,.7); }
+        #candid-overlay .peek-bar strong { color: #fff; font-size: 13px; }
+        #candid-overlay .peek-bar button { margin-left: auto; }
+        #candid-overlay .peek-body { flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+        #candid-overlay .peek-msg { border: 1px solid rgba(255,255,255,.07); border-radius: 10px; padding: 8px; background: #111119; }
+        #candid-overlay .peek-head-row { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.5); margin-bottom: 6px; }
+        #candid-overlay .peek-text { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,.85); }
+        #candid-overlay .peek-mark { background: rgba(244,63,94,.16); border-bottom: 1px dashed rgba(244,63,94,.55); border-radius: 3px; }
         #candid-overlay .chat-head { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
         #candid-overlay .transcript { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
         #candid-overlay .transcript::-webkit-scrollbar { width: 5px; }
@@ -753,7 +831,11 @@ class CandidElement extends HTMLElement {
         </section>
         <div class="split" id="split" title="Drag to resize the chat. Double-click to reset."></div>
         <aside class="chat">
-          <div class="chat-head"><span id="chat-name">Candid</span><span class="sub" id="chat-status"></span></div>
+          <div class="chat-head"><span id="chat-name">Candid</span><span class="sub" id="chat-status"></span><button id="peek-open" title="Peek at the prompt the Engine would send">Peek</button></div>
+          <div class="peek" id="peek">
+            <div class="peek-bar"><strong>Peek prompt</strong><span id="peek-meta"></span><button id="peek-close">Close</button></div>
+            <div class="peek-body" id="peek-body"></div>
+          </div>
           <div class="transcript" id="transcript"></div>
           <div class="composer"><div class="grip" id="input-grip" title="Drag up or down to resize the message box"></div><textarea id="input" rows="1" placeholder="Say something..."></textarea><button class="stop" id="stop" style="display:none">Stop</button><button class="send" id="send">Send</button></div>
         </aside>
@@ -1105,6 +1187,8 @@ class CandidElement extends HTMLElement {
       }
     });
     $("chat-side", this._overlay).addEventListener("change", () => this.applyChatSide());
+    $("peek-open", this._overlay).addEventListener("click", () => this.peekPrompt());
+    $("peek-close", this._overlay).addEventListener("click", () => this.closePeek());
     $("split", this._overlay).addEventListener("pointerdown", (event) => this.startChatResize(event));
     $("split", this._overlay).addEventListener("dblclick", () => {
       this.state.settings.chatWidth = null;
