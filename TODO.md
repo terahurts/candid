@@ -23,6 +23,10 @@
 
 - Render progress and cancel: dropped. It only works through ComfyUI's job API, so it would be broken for anyone generating images another way.
 
+## Explicit content
+
+- [x] Frames follow the chat's content level (0.1.63): both generated prompts say to match the chat exactly, never dress the figure beyond the scene, never soften the pose and never censor, and the director describes the scene at the chat's own level. Generated negatives drop any `nsfw`, `nude`, `nudity` or `explicit` token a style might introduce. A stored prompt override is the user's own edit and is left alone.
+
 ## Layout
 
 - [x] The chat panel can sit on the left or right (0.1.56), chosen per chat in the call settings. The phone layout stays stacked regardless.
