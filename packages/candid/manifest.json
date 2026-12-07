@@ -10,7 +10,7 @@
   },
   "id": "candid",
   "name": "Candid",
-  "version": "0.1.79",
+  "version": "0.1.80",
   "description": "A one-to-one video call surface with generated camera stills, wardrobe outfits and a two-way visual brief.",
   "engine": {
     "min": "2.5.3",
@@ -48,13 +48,13 @@
     },
     {
       "path": "server.mjs",
-      "sha256": "4bbdbb184c1948d350d90c37dadb7b6596e2607050a658ab038164c0da4ec52d",
+      "sha256": "bd2dfccd81a325e6622302be8104b74241dd294abe695c65c90c453309fb6c3d",
       "bytes": 25679
     },
     {
       "path": "client.js",
-      "sha256": "f5877b0c50b5dc37ca54729b45a8c99883e6893e400057c6d87e72f6b2450e07",
-      "bytes": 134515
+      "sha256": "0e81294b4d69e1c5514343de32ec62eaeac5c64e052df9a19eaedb6642992fa4",
+      "bytes": 134584
     }
   ]
 }

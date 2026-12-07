@@ -142,10 +142,11 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
 
 export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, brief) => {
   const look = personaLook(info, settings);
+  const tidy = (value) => clean(value).replace(/[.\s]+$/, "");
   return [
     "Photorealistic still from a one-to-one video call.",
     `${info.name}: ${look}.`,
-    outfit ? `Outfit: ${outfit}.` : "",
+    outfit ? `Outfit: ${tidy(outfit)}.` : "",
     allowGuess && !outfit ? "Choose an outfit that fits the scene and the person's description." : "",
     styleSuffix(styleTags),
     `${cameraPhrase(settings.yourCamera).charAt(0).toUpperCase()}${cameraPhrase(settings.yourCamera).slice(1)}.`,
