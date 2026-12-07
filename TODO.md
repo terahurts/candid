@@ -48,6 +48,9 @@
 
 ## Call settings
 
+- [x] Phone cameras split into propped upright and propped sideways for both sides (0.1.75). A sideways phone renders landscape at 1280x720 like the laptop, an upright one stays portrait.
+- [x] One camera per shot (0.1.75): every frame prompt names the one camera in use and rules out the others. A propped phone is not held and both hands are free; a laptop webcam means no laptop, screen or monitor is in shot; a handheld phone means no laptop and the phone itself is out of shot.
+
 - [x] Add input boxes for the character's starting outfit and location, so the first frame is seeded from what the user writes rather than only from the card and the wardrobe.
 - [x] Allow a custom refresh interval: an "after X replies" number, instead of only the fixed 2 / 3 / 5 choices.
 - [x] Trigger a persona (user) frame regen from an inline instruction in `=equals=`. Any `=...=` in the message counts and sends one persona render. The markers stay in the chat text exactly as typed, rendered italic at 70% brightness, and are stored with the message so they survive a reload (0.1.62).
