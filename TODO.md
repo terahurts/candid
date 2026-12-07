@@ -30,7 +30,7 @@
 ## Layout
 
 - [x] The chat panel can sit on the left or right (0.1.56), chosen per chat in the call settings. The phone layout stays stacked regardless.
-- [ ] Make the chat pane's width adjustable by dragging the divider between the chat and the video on desktop, clamped so neither pane collapses, remembered per chat, and a double click on the divider resets it. The phone layout keeps its stacked panes.
+- [x] The chat pane's width drags on the divider between the chat and the video (0.1.64), clamped between 280px and the pane minus 320px, remembered per chat, double click resets. The phone layout keeps its stacked panes and hides the divider.
 - [x] Both images drag to set where they sit (0.1.61): her frame and your PiP move freely, clamped inside the video pane, and the spot is remembered per chat. The PiP paints over her frame, the resize grip still works, and a double click puts either back to its default. The drag is native-image-disabled and survives the layout pass (0.1.60, 0.1.61).
 
 ## Call view
