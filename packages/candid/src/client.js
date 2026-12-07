@@ -273,68 +273,158 @@ class CandidElement extends HTMLElement {
     pip.style.bottom = "auto";
   }
 
-  /** Read-only look at the parts the Engine would inject for this chat's next reply. */
-  async peekPrompt() {
+  /** The Engine's own assembled prompt, sectioned the way Peek prompt shows it. */
+  async peekPrompt(messageId = null) {
     const panel = $("peek", this._overlay);
     const body = $("peek-body", this._overlay);
     const meta = $("peek-meta", this._overlay);
     panel.classList.add("show");
     body.textContent = "Reading the prompt...";
     meta.textContent = "";
+    this._peekPlain = "";
     try {
+      const request = { chatId: this.state.chatId, returnPrompt: true, streaming: false };
+      if (messageId) request.regenerateMessageId = messageId;
       const res = await fetch("/api/generate/dryRun", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
         credentials: "include",
-        body: JSON.stringify({ chatId: this.state.chatId, returnPrompt: true, streaming: false }),
+        body: JSON.stringify(request),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       const messages = data?.prompt?.messages || [];
       const parameters = data?.parameters || {};
-      meta.textContent = [parameters.provider, parameters.model].filter(Boolean).join(" / ");
+      this._peekSections = this.buildPeekSections(messages);
+      const total = this._peekSections.reduce((sum, section) => sum + section.tokens, 0);
+      const bits = [
+        [parameters.provider, parameters.model].filter(Boolean).join(" / "),
+        `${this._peekSections.length} sections`,
+        `~${total.toLocaleString()} tokens`,
+      ];
+      if (Number.isFinite(Number(parameters.temperature))) bits.push(`temp ${parameters.temperature}`);
+      if (Number.isFinite(Number(parameters.maxTokens))) bits.push(`max ${parameters.maxTokens}`);
+      meta.textContent = bits.filter(Boolean).join(" \u00b7 ");
       body.textContent = "";
-      if (!messages.length) {
+      this._peekPlain = messages.map((m) => String(m.content ?? "")).join("\n\n");
+      if (!this._peekSections.length) {
         body.textContent = "The Engine returned no prompt messages.";
         return;
       }
-      for (const message of messages) {
-        body.appendChild(this.peekRow(message));
-      }
+      const note = document.createElement("div");
+      note.className = "peek-note";
+      note.textContent = messageId
+        ? "The request as it would be sent for this reply. Built now, without sending anything."
+        : "The current context, built now from the chat as it is, without sending. Best effort: parts added only while a reply is written can be missing.";
+      body.appendChild(note);
+      this._peekSections.forEach((section, index) => body.appendChild(this.peekSectionRow(section, index === 0)));
     } catch (error) {
       body.textContent = "Could not read the prompt: " + error.message;
     }
   }
 
-  peekRow(message) {
-    const row = document.createElement("div");
-    row.className = "peek-msg";
-    const head = document.createElement("div");
-    head.className = "peek-head-row";
-    const labels = (message.parts || [])
-      .map((part) => `${part.label}${Number.isFinite(part.depth) ? " @" + part.depth : ""}`)
-      .filter(Boolean);
-    head.textContent = [message.role, ...labels].join(" \u00b7 ");
-    const text = document.createElement("pre");
-    text.className = "peek-text";
-    const content = String(message.content ?? "");
-    const parts = [...(message.parts || [])].sort((a, b) => a.start - b.start);
-    let at = 0;
-    for (const part of parts) {
-      const start = Math.max(at, Number(part.start) || 0);
-      const end = Math.min(content.length, Number(part.end) || 0);
-      if (end <= start) continue;
-      if (start > at) text.appendChild(document.createTextNode(content.slice(at, start)));
-      const mark = document.createElement("span");
-      mark.className = "peek-mark";
-      mark.title = part.label || "injected";
-      mark.textContent = content.slice(start, end);
-      text.appendChild(mark);
-      at = end;
+  /** Split assembled messages into labelled sections, the shape ME's Peek prompt uses. */
+  buildPeekSections(messages) {
+    const sections = [];
+    const history = [];
+    const push = (label, role, content) => {
+      const text = String(content || "");
+      if (!text.trim()) return;
+      sections.push({ label, role, content: text, tokens: Math.ceil(text.length / 4) });
+    };
+    const flushHistory = () => {
+      if (!history.length) return;
+      const content = history.join("\n\n");
+      sections.push({ label: "Chat history", role: "history", content, tokens: Math.ceil(content.length / 4) });
+      history.length = 0;
+    };
+    for (const message of messages) {
+      const content = String(message.content ?? "");
+      const role = message.role || "system";
+      if (role === "user" || role === "assistant") {
+        const speaker = role === "user" ? this.state.context?.persona?.name || "You" : this.state.context?.character?.name || "Her";
+        history.push(`${speaker}: ${content}`);
+        continue;
+      }
+      flushHistory();
+      const tagPattern = /<([a-z_]+)>([\s\S]*?)<\/\1>/gi;
+      let last = 0;
+      let match;
+      let found = false;
+      while ((match = tagPattern.exec(content))) {
+        found = true;
+        const before = content.slice(last, match.index).trim();
+        if (before) push(this.peekLabel(role), role, before);
+        const inner = match[2] ?? "";
+        push(this.peekLabel(match[1]), match[1], inner);
+        last = tagPattern.lastIndex;
+      }
+      const rest = content.slice(last).trim();
+      if (!found) push(this.peekLabel(role), role, content);
+      else if (rest) push(this.peekLabel(role), role, rest);
     }
-    if (at < content.length) text.appendChild(document.createTextNode(content.slice(at)));
-    row.append(head, text);
-    return row;
+    flushHistory();
+    return sections;
+  }
+
+  peekLabel(tag) {
+    const name = String(tag || "").toLowerCase();
+    const names = {
+      instructions: "Instructions",
+      system_prompt: "System prompt",
+      persona: "Persona",
+      characters: "Characters",
+      character_info: "Character info",
+      lore: "Lore",
+      context: "Context",
+      chat_history: "Chat history",
+      last_message: "Last message",
+      extension_preset: "Extension preset",
+      memories: "Memories",
+      system: "System",
+      user: "User",
+      assistant: "Assistant",
+    };
+    return names[name] || name || "Section";
+  }
+
+  peekSectionRow(section, open) {
+    const wrap = document.createElement("div");
+    wrap.className = "peek-sec" + (open ? " open" : "");
+    const head = document.createElement("button");
+    head.type = "button";
+    head.className = "peek-sec-head";
+    const chev = document.createElement("span");
+    chev.className = "chev";
+    chev.textContent = "\u25b8";
+    const label = document.createElement("span");
+    label.textContent = section.label;
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = section.role;
+    const tokens = document.createElement("span");
+    tokens.className = "tokens";
+    tokens.textContent = `~${section.tokens.toLocaleString()} tokens`;
+    head.append(chev, label, tag, tokens);
+    const text = document.createElement("pre");
+    text.className = "peek-sec-body";
+    text.textContent = section.content;
+    head.addEventListener("click", () => {
+      wrap.classList.toggle("open");
+      chev.textContent = wrap.classList.contains("open") ? "\u25be" : "\u25b8";
+    });
+    chev.textContent = open ? "\u25be" : "\u25b8";
+    wrap.append(head, text);
+    return wrap;
+  }
+
+  async copyPeek() {
+    try {
+      await navigator.clipboard.writeText(this._peekPlain || "");
+      this.setStatus("Prompt copied.");
+    } catch {
+      this.setStatus("Could not copy the prompt.");
+    }
   }
 
   closePeek() {
@@ -686,15 +776,26 @@ class CandidElement extends HTMLElement {
         #candid-overlay .split:hover::after, #candid-overlay .split.dragging::after { background: rgba(255,255,255,.22); }
         @media (min-width: 821px) { #candid-overlay .split { display: block; } }
         #candid-overlay .chat { width: 390px; flex: 0 0 390px; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #0f0f16; border-left: 1px solid rgba(255,255,255,.08); }
-        #candid-overlay .peek { position: absolute; inset: 0; display: none; flex-direction: column; background: #0b0b12; z-index: 4; }
+        #candid-overlay .peek { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); z-index: 9; padding: 18px; }
         #candid-overlay .peek.show { display: flex; }
-        #candid-overlay .peek-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 12px; color: rgba(255,255,255,.7); }
-        #candid-overlay .peek-bar strong { color: #fff; font-size: 13px; }
-        #candid-overlay .peek-bar button { margin-left: auto; }
-        #candid-overlay .peek-body { flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
-        #candid-overlay .peek-msg { border: 1px solid rgba(255,255,255,.07); border-radius: 10px; padding: 8px; background: #111119; }
-        #candid-overlay .peek-head-row { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.5); margin-bottom: 6px; }
-        #candid-overlay .peek-text { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,.85); }
+        #candid-overlay .peek-card { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; background: #0e0e15; border: 1px solid rgba(255,255,255,.12); border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+        #candid-overlay .peek-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
+        #candid-overlay .peek-top strong { font-size: 14px; color: #fff; }
+        #candid-overlay .peek-top .meta { font-size: 11px; color: rgba(255,255,255,.55); }
+        #candid-overlay .peek-top .grow { flex: 1; }
+        #candid-overlay .peek-actions { display: flex; gap: 6px; }
+        #candid-overlay .peek-actions button, #candid-overlay .peek-close { border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: rgba(255,255,255,.85); border-radius: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+        #candid-overlay .peek-actions button:hover, #candid-overlay .peek-close:hover { background: rgba(255,255,255,.1); }
+        #candid-overlay .peek-body { flex: 1; overflow: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+        #candid-overlay .peek-note { font-size: 11px; color: rgba(255,255,255,.5); padding: 0 4px 6px; }
+        #candid-overlay .peek-sec { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; background: #111119; overflow: hidden; }
+        #candid-overlay .peek-sec-head { width: 100%; display: flex; align-items: center; gap: 8px; background: none; border: 0; color: rgba(255,255,255,.85); padding: 9px 11px; font-size: 12px; cursor: pointer; text-align: left; }
+        #candid-overlay .peek-sec-head:hover { background: rgba(255,255,255,.04); }
+        #candid-overlay .peek-sec-head .tag { color: rgba(255,255,255,.5); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+        #candid-overlay .peek-sec-head .tokens { margin-left: auto; color: rgba(255,255,255,.45); font-size: 11px; }
+        #candid-overlay .peek-sec-head .chev { color: rgba(255,255,255,.4); font-size: 10px; }
+        #candid-overlay .peek-sec-body { display: none; margin: 0; padding: 0 11px 11px; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,.82); max-height: 44vh; overflow: auto; }
+        #candid-overlay .peek-sec.open .peek-sec-body { display: block; }
         #candid-overlay .peek-mark { background: rgba(244,63,94,.16); border-bottom: 1px dashed rgba(244,63,94,.55); border-radius: 3px; }
         #candid-overlay .chat-head { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
         #candid-overlay .transcript { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
@@ -833,8 +934,13 @@ class CandidElement extends HTMLElement {
         <aside class="chat">
           <div class="chat-head"><span id="chat-name">Candid</span><span class="sub" id="chat-status"></span><button id="peek-open" title="Peek at the prompt the Engine would send">Peek</button></div>
           <div class="peek" id="peek">
-            <div class="peek-bar"><strong>Peek prompt</strong><span id="peek-meta"></span><button id="peek-close">Close</button></div>
-            <div class="peek-body" id="peek-body"></div>
+            <div class="peek-card">
+              <div class="peek-top"><strong>Assembled prompt</strong><span class="meta" id="peek-meta"></span><span class="grow"></span>
+                <div class="peek-actions"><button id="peek-copy" title="Copy the whole prompt as plain text, including closed sections">Copy</button></div>
+                <button id="peek-close" class="peek-close">Close</button>
+              </div>
+              <div class="peek-body" id="peek-body"></div>
+            </div>
           </div>
           <div class="transcript" id="transcript"></div>
           <div class="composer"><div class="grip" id="input-grip" title="Drag up or down to resize the message box"></div><textarea id="input" rows="1" placeholder="Say something..."></textarea><button class="stop" id="stop" style="display:none">Stop</button><button class="send" id="send">Send</button></div>
@@ -1189,6 +1295,7 @@ class CandidElement extends HTMLElement {
     $("chat-side", this._overlay).addEventListener("change", () => this.applyChatSide());
     $("peek-open", this._overlay).addEventListener("click", () => this.peekPrompt());
     $("peek-close", this._overlay).addEventListener("click", () => this.closePeek());
+    $("peek-copy", this._overlay).addEventListener("click", () => this.copyPeek());
     $("split", this._overlay).addEventListener("pointerdown", (event) => this.startChatResize(event));
     $("split", this._overlay).addEventListener("dblclick", () => {
       this.state.settings.chatWidth = null;
@@ -1616,6 +1723,10 @@ class CandidElement extends HTMLElement {
         "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
         "m15 5 4 4",
       ],
+      eye: [
+        "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+        "M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+      ],
       "trash-2": [
         "M10 11v6",
         "M14 11v6",
@@ -1677,6 +1788,10 @@ class CandidElement extends HTMLElement {
     }
     if (isAssistant && isLastAssistant) {
       actions.append(makeIcon("refresh-cw", "Regenerate reply", () => this.swipeMessage(message.id)));
+    }
+    // ME puts the peek control under each of her replies; here it opens the same prompt as sent.
+    if (isAssistant) {
+      actions.append(makeIcon("eye", "Peek at the prompt behind this reply", () => this.peekPrompt(message.id)));
     }
     actions.append(makeIcon("pencil", "Edit message", () => this.beginEdit(bubble, message)));
     actions.append(makeIcon("trash-2", "Delete message", () => this.deleteMessage(message.id)));
