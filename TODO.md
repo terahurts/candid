@@ -45,10 +45,18 @@
 - [x] The chat pane's width drags on the divider between the chat and the video (0.1.64), clamped between 280px and the pane minus 320px, remembered per chat, double click resets. The phone layout keeps its stacked panes and hides the divider.
 - [x] Both images drag to set where they sit (0.1.61): her frame and your PiP move freely, clamped inside the video pane, and the spot is remembered per chat. The PiP paints over her frame, the resize grip still works, and a double click puts either back to its default. The drag is native-image-disabled and survives the layout pass (0.1.60, 0.1.61).
 
+## Candid chrome
+
+- [ ] Move Candid's main screen buttons from the top right to the centre of the header, so ME's own buttons cannot sit on top of them.
+- [ ] Remove the Peek button above the chat window. The client-side peek modal and its splitter go with it; the server route can stay for diagnosis.
+
 ## Call view
 
 - [x] Draw the character frame at its native resolution, with a drag grip that resizes the whole image element as a unit. Native unless the frame would not fit the call pane, then it starts fitted; the grip scales from 0.1x to 3x, so 1:1 is reachable. No crop or pan.
+- [ ] Countdown to the next automatic frame, shown with the status line, so the wait for a redraw is visible instead of implied.
+- [ ] Attach the frame resize grip to the outside corner of the image it resizes, so it stays findable once the frame is dragged or scaled.
 - [x] Hang up: a red end-call button in the header closes the call, keeps the agent on the chat and says "Call ended."
+- [ ] Check that hang up also leaves a "call ended" note in the chat itself, or in the context the character sees, not only in Candid's status line.
 - [x] Reply status: three typing dots in the transcript and "She is writing..." in the status line while a reply streams.
 - [x] The chat input resizes vertically by a grip above it, 44px to half the pane, and the height is remembered per chat.
 
@@ -86,6 +94,8 @@
 ## Bugs
 
 - [x] The user frame did not update after a reply containing `=instructions=` alongside other text. Fixed in 0.1.41: any `=...=` counts wherever it sits in the message, and the persona redraws. Since 0.1.62 the markers are kept in the text instead of stripped.
+
+- [ ] The message edit box is narrower than the chat frame; it should fill the chat pane's width, like the composer does.
 
 ## Verification
 
