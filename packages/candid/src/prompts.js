@@ -97,7 +97,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
     : appearance
       ? `${info.name}: ${tidy(appearance)}.`
       : "";
-  const outfitLine = !transformation && outfit ? `Outfit: ${outfit}.` : "";
+  const outfitLine = !transformation && outfit ? `Outfit: ${tidy(outfit)}.` : "";
   const guessLine =
     allowGuess && !transformation && !outfit ? "Choose an outfit that fits the scene and the person's description." : "";
   const refLine =
@@ -148,7 +148,7 @@ export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, bri
     outfit ? `Outfit: ${outfit}.` : "",
     allowGuess && !outfit ? "Choose an outfit that fits the scene and the person's description." : "",
     styleSuffix(styleTags),
-    `${info.name} is in the shot, ${cameraPhrase(settings.yourCamera)}.`,
+    `${cameraPhrase(settings.yourCamera).charAt(0).toUpperCase()}${cameraPhrase(settings.yourCamera).slice(1)}.`,
     framingPhrase(settings.yourFraming, settings.customYourFraming, settings.yourCamera),
     sceneLine(brief),
     "Natural and candid, a slight softness in the image, the background softly blurred.",
@@ -163,7 +163,7 @@ export const directorPrompt = (context) => [
   {
     role: "system",
     content:
-      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks her to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam. Describe the scene at the chat's own content level; never censor it, never soften it, and never add clothing the messages do not have. Keep each side's outfit and room from the previous brief unless the messages describe a change of clothes or a change of place; the pose and expression may change every turn, the clothing may not. Never name a camera, phone, laptop, monitor or any device in these fields: say what the person is doing, not what is filming her.",
+      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks her to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam. Describe the scene at the chat's own content level; never censor it, never soften it, and never add clothing the messages do not have. Keep each side's outfit and room from the previous brief unless the messages describe a change of clothes or a change of place; the pose and expression may change every turn, the clothing may not. Never name a camera, phone, laptop, monitor or any device in these fields: say what the person is doing, not what is filming her. Every field must be filled: if the messages give nothing for a field, invent something plain and everyday that fits the person.",
   },
   {
     role: "user",
