@@ -1439,6 +1439,7 @@ class CandidElement extends HTMLElement {
       this.state.setupOpen = false;
       this.showSetup(false);
       await this.saveSettings();
+      void this.setCallActive(true);
       this.refresh("both");
     });
     // OK saves without spending a render.
@@ -1453,6 +1454,7 @@ class CandidElement extends HTMLElement {
       this._overlay.style.display = "none";
       this.showLauncher(true);
       this.setStatus("Call ended.");
+      void this.setCallActive(false);
     });
     $("size", this._overlay).addEventListener("change", () => {
       $("custom-size", this._overlay).style.display =
@@ -2461,6 +2463,18 @@ class CandidElement extends HTMLElement {
   }
 
   /** The text model writes the outfit once; the image model is never asked to invent clothes. */
+  /** The prompt context says whether a call is live; hang up must clear the claim, not just the UI. */
+  async setCallActive(active) {
+    try {
+      await api(`/api/candid/active/${encodeURIComponent(this.state.chatId)}`, {
+        method: "POST",
+        body: JSON.stringify({ active: !!active }),
+      });
+    } catch {
+      /* the next start or hang up retries */
+    }
+  }
+
   async chosenOutfit(side) {
     const cached = this.state.session?.guessedOutfit?.[side];
     if (cached?.text) return cached.text;

@@ -10,6 +10,7 @@ const MAX_FRAME_BYTES = 12 * 1024 * 1024;
 const defaultSession = (chatId) => ({
   schemaVersion: 1,
   chatId,
+  active: false,
   active: true,
   settings: { ...DEFAULT_SETTINGS },
   frames: { character: null, persona: null },
@@ -335,6 +336,14 @@ export async function activate(context) {
         return reply.send({ text });
       });
 
+      router.post("/active/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const session = await getSession(chatId);
+        const next = { ...session, active: req.body?.active !== false };
+        await saveSession(chatId, next);
+        return reply.send({ active: next.active });
+      });
+
       router.post("/brief/:chatId", async (req, reply) => {
         const { chatId } = req.params;
         const { character, persona, characterId, personaId } = await chatPeople(chatId);
@@ -524,6 +533,8 @@ export async function activate(context) {
     if (mode !== "conversation") return "";
     const session = await getSession(chatId);
     if (!session.brief) return "";
+    if (session.active === false)
+      return `[video call] The call with ${session.characterName || "the character"} has ended.`;
     return briefBlock(session.brief, session.characterName || "the character", session.personaName || "the user");
   });
 
@@ -558,5 +569,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.85" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.86" };
 }
