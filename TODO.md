@@ -3,6 +3,18 @@
 ## Group calls
 
 - [ ] Decide whether to support group chats at all. If yes: at most five participants including the user; each extra participant drops every character frame to 1/5 resolution, with an option to keep one participant at full size (Zoom/Teams style); frames refresh on that participant's turn rather than all at once.
+- [ ] Test render speed at 1/5 of the main frame resolution, and look for a faster path than five sequential ComfyUI renders (smaller latent, fewer steps, a single batched job, or a lower-quality preview pass).
+- [ ] Should group chat be its own surface, separate from the one-to-one call, rather than another mode inside the same window?
+- [ ] Group layout: one large focused frame, up to four smaller character frames, plus the user's own view. Each small frame carries a button that swaps it into the focused slot.
+- [ ] Redraws for the extra characters run slower than the focused one: focused draws count per extra draw, or extra frames redraw only on a manual tap. Configurable, with a sane default.
+
+## Chat awareness
+
+- [ ] Make the character aware, through context, of the `=braces=` markers and what they do, so she can write a view change in a reply and have that frame redraw on demand.
+
+## Idle redraw
+
+- [ ] Redraw after X minutes of inactivity in an open call, configurable, off by default. Pairs with the existing refresh-on-reply behaviour.
   - A turn means one character message. Only the character who just spoke is redrawn, which is also what makes the active-speaker full-size view work.
 
 ## Agent surface
