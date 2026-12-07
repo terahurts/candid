@@ -53,10 +53,11 @@
 ## Call view
 
 - [x] Draw the character frame at its native resolution, with a drag grip that resizes the whole image element as a unit. Native unless the frame would not fit the call pane, then it starts fitted; the grip scales from 0.1x to 3x, so 1:1 is reachable. No crop or pan.
-- [ ] Countdown to the next automatic frame, shown with the status line, so the wait for a redraw is visible instead of implied.
+- [ ] Countdown to the next automatic frame, counted in replies remaining because frames refresh on the reply interval, not on a clock. Shown with the status line; resets when either side's frame is drawn.
 - [ ] Attach the frame resize grip to the outside corner of the image it resizes, so it stays findable once the frame is dragged or scaled.
 - [x] Hang up: a red end-call button in the header closes the call, keeps the agent on the chat and says "Call ended."
-- [ ] Check that hang up also leaves a "call ended" note in the chat itself, or in the context the character sees, not only in Candid's status line.
+- [ ] Hang up leaves a "call ended" note in the chat itself, or in the context the character sees, not only in Candid's status line. The handler today only writes the status line, so from her side the call never happened.
+- [ ] Starting a call leaves the matching note, so she knows a call began and can refer to it. Both notes are written once per call, kept out of the transcript's visible history if that reads better, and must not spam the context on every redraw.
 - [x] Reply status: three typing dots in the transcript and "She is writing..." in the status line while a reply streams.
 - [x] The chat input resizes vertically by a grip above it, 44px to half the pane, and the height is remembered per chat.
 
