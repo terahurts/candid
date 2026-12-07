@@ -56,8 +56,8 @@
 - [ ] Countdown to the next automatic frame, counted in replies remaining because frames refresh on the reply interval, not on a clock. Shown with the status line; resets when either side's frame is drawn.
 - [ ] Attach the frame resize grip to the outside corner of the image it resizes, so it stays findable once the frame is dragged or scaled.
 - [x] Hang up: a red end-call button in the header closes the call, keeps the agent on the chat and says "Call ended."
-- [ ] Hang up leaves a "call ended" note in the chat itself, or in the context the character sees, not only in Candid's status line. The handler today only writes the status line, so from her side the call never happened.
-- [ ] Starting a call leaves the matching note, so she knows a call began and can refer to it. Both notes are written once per call, kept out of the transcript's visible history if that reads better, and must not spam the context on every redraw.
+- [x] Hang up ends the call in the prompt context (0.1.86): the session carries an `active` flag, hang up sets it false, and the context line becomes "The call with <name> has ended." instead of claiming a live call. Verified on the sandbox by reading the assembled prompt through `dryRun` with `returnPrompt`: on call, ended, and back on call all read correctly. ME's own peek (`current: true`) does not include package prompt contexts, so use dryRun to inspect it.
+- [x] Starting a call announces it: the live block opens with "You are on a one-to-one video call with <name>.", so the start note already existed. Both notes are once per call by construction, since the block is built from the session and not appended per turn. Still to decide: whether they should also appear as messages in the transcript.
 - [x] Reply status: three typing dots in the transcript and "She is writing..." in the status line while a reply streams.
 - [x] The chat input resizes vertically by a grip above it, 44px to half the pane, and the height is remembered per chat.
 
