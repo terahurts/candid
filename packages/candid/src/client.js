@@ -401,7 +401,9 @@ class CandidElement extends HTMLElement {
     label.textContent = section.label;
     const tag = document.createElement("span");
     tag.className = "tag";
-    tag.textContent = section.role;
+    const role = String(section.role || "");
+    // Only name the wrapper when it says something the label does not.
+    tag.textContent = role && role.toLowerCase() !== section.label.toLowerCase() ? role : "";
     const tokens = document.createElement("span");
     tokens.className = "tokens";
     tokens.textContent = `~${section.tokens.toLocaleString()} tokens`;
@@ -776,7 +778,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .split:hover::after, #candid-overlay .split.dragging::after { background: rgba(255,255,255,.22); }
         @media (min-width: 821px) { #candid-overlay .split { display: block; } }
         #candid-overlay .chat { width: 390px; flex: 0 0 390px; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #0f0f16; border-left: 1px solid rgba(255,255,255,.08); }
-        #candid-overlay .peek { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); z-index: 9; padding: 18px; }
+        #candid-overlay .peek { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72); z-index: 45; padding: 18px; }
         #candid-overlay .peek.show { display: flex; }
         #candid-overlay .peek-card { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; background: #0e0e15; border: 1px solid rgba(255,255,255,.12); border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
         #candid-overlay .peek-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
