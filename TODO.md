@@ -49,6 +49,7 @@
 ## Call settings
 
 - [x] Phone cameras split into propped upright and propped sideways for both sides (0.1.75). A sideways phone renders landscape at 1280x720 like the laptop, an upright one stays portrait.
+- [x] Outfits are written by the text model, not the image model (0.1.85): `outfitGuessPrompt` answers with clothing only, the answer is cached per side against the look, wardrobe and recent messages, the director keeps both sides' clothes and room from the previous brief, and "Choose an outfit..." only survives as a last resort if the text model fails.
 - [x] One camera per shot (0.1.75): every frame prompt names the one camera in use and rules out the others. A propped phone is not held and both hands are free; a laptop webcam means no laptop, screen or monitor is in shot; a handheld phone means no laptop and the phone itself is out of shot.
 
 - [x] Add input boxes for the character's starting outfit and location, so the first frame is seeded from what the user writes rather than only from the card and the wardrobe.
