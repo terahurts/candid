@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { DEFAULT_SETTINGS, PACKAGE_ID, normalizeWardrobe } from "./shared.js";
-import { briefBlock, directorPrompt } from "./prompts.js";
+import { briefBlock, directorPrompt, outfitGuessPrompt } from "./prompts.js";
 
 const DOC_PREFIX = `${PACKAGE_ID}:`;
 const MAX_FRAME_BYTES = 12 * 1024 * 1024;
@@ -225,6 +225,39 @@ export async function activate(context) {
     return brief;
   }
 
+  async function guessOutfit(chatId, side, settings, character, persona) {
+    const session = await getSession(chatId);
+    const chat = await runtime.persistence.getChat(chatId);
+    const who = side === "user" ? persona?.name || "the user" : character?.name || "the character";
+    const description =
+      side === "user" ? persona?.baseAppearance || "" : character?.baseAppearance || "";
+    const recent = await recentMessages(chatId);
+    const chosen = side === "user" ? settings.yourOutfit : settings.herOutfit;
+    const look = side === "user" ? settings.lookText || "" : "";
+    const key = JSON.stringify({ who, description, chosen, look, recent });
+    const cache = session.guessedOutfit || {};
+    if (cache[side]?.key === key && cache[side]?.text) return cache[side].text;
+    const connectionId =
+      session.conversationConnectionId || settings.conversationConnectionId || chat?.connectionId || null;
+    if (!connectionId) return "";
+    const model = await runtime.languageModels.resolveForRequest({ chatConnectionId: connectionId });
+    const completion = await model.chatComplete(outfitGuessPrompt(who, description, recent), {
+      temperature: 0.5,
+      maxTokens: 90,
+    });
+    const text = String(completion.content || "")
+      .replace(/^["'\s]+|["'\s]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 220);
+    if (!text) return "";
+    await saveSession(chatId, {
+      ...session,
+      guessedOutfit: { ...cache, [side]: { key, text } },
+    });
+    return text;
+  }
+
   api.registerPrivilegedRoutes(
     (router) => {
       router.get("/context/:chatId", async (req, reply) => {
@@ -283,6 +316,23 @@ export async function activate(context) {
         }
         await saveSession(chatId, { ...session, pendingCallRequest: null });
         return reply.send({ ok: true, action });
+      });
+
+      router.post("/guess-outfit/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const side = req.body?.side === "user" ? "user" : "character";
+        const { character, persona } = await chatPeople(chatId);
+        const session = await getSession(chatId);
+        const settings = { ...session.settings, ...(req.body?.settings || {}) };
+        const text = await guessOutfit(
+          chatId,
+          side,
+          settings,
+          character ? characterInfo(character) : null,
+          persona ? personaInfo(persona) : null,
+        ).catch(() => "");
+        if (!text) return reply.status(502).send({ error: "No outfit could be chosen" });
+        return reply.send({ text });
       });
 
       router.post("/brief/:chatId", async (req, reply) => {
@@ -508,5 +558,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.80" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.81" };
 }

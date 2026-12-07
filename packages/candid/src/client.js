@@ -2460,6 +2460,28 @@ class CandidElement extends HTMLElement {
     });
   }
 
+  /** The text model writes the outfit once; the image model is never asked to invent clothes. */
+  async chosenOutfit(side) {
+    const cached = this.state.session?.guessedOutfit?.[side];
+    if (cached?.text) return cached.text;
+    try {
+      const res = await api(`/api/candid/guess-outfit/${encodeURIComponent(this.state.chatId)}`, {
+        method: "POST",
+        body: JSON.stringify({ side, settings: this.state.settings }),
+      });
+      const text = String(res?.text || "").trim();
+      if (text) {
+        this.state.session = {
+          ...(this.state.session || {}),
+          guessedOutfit: { ...(this.state.session?.guessedOutfit || {}), [side]: { text } },
+        };
+      }
+      return text;
+    } catch {
+      return "";
+    }
+  }
+
   resolveSideInfo(side) {
     const data = this.state.context;
     if (!data) return null;
@@ -2484,7 +2506,7 @@ class CandidElement extends HTMLElement {
     }
     if (s.useLastFrame && this.state.charSrc) refs.push(await this.shrink(this.state.charSrc, 640));
     const briefOutfit = brief?.character?.outfit || "";
-    const finalOutfit = outfit.text || briefOutfit;
+    const finalOutfit = outfit.text || briefOutfit || (await this.chosenOutfit("character"));
     const overrides = s.promptOverrides || {};
     const prompt =
       String(overrides.character || "").trim() ||
@@ -2531,7 +2553,7 @@ class CandidElement extends HTMLElement {
     }
     if (s.useLastFrame && this.state.userSrc) refs.push(await this.shrink(this.state.userSrc, 512));
     const briefOutfit = brief?.persona?.outfit || "";
-    const finalOutfit = outfit.text || briefOutfit;
+    const finalOutfit = outfit.text || briefOutfit || (await this.chosenOutfit("user"));
     const overrides = s.promptOverrides || {};
     const basePrompt =
       String(overrides.persona || "").trim() ||
