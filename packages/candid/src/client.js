@@ -401,9 +401,10 @@ class CandidElement extends HTMLElement {
     label.textContent = section.label;
     const tag = document.createElement("span");
     tag.className = "tag";
-    const role = String(section.role || "");
+    const role = String(section.role || "").toLowerCase();
     // Only name the wrapper when it says something the label does not.
-    tag.textContent = role && role.toLowerCase() !== section.label.toLowerCase() ? role : "";
+    const labelWords = String(section.label || "").toLowerCase();
+    tag.textContent = role && !labelWords.includes(role) && !role.includes(labelWords) ? role : "";
     const tokens = document.createElement("span");
     tokens.className = "tokens";
     tokens.textContent = `~${section.tokens.toLocaleString()} tokens`;
