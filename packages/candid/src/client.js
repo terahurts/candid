@@ -996,14 +996,14 @@ class CandidElement extends HTMLElement {
           <div class="rails">
             <div class="rail" id="rail-char">
               <div class="rail-title">Her camera</div>
-              <select id="her-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped">Phone, propped</option><option value="phone-handheld">Phone, handheld</option></select>
+              <select id="her-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped-v">Phone, propped upright</option><option value="phone-propped-h">Phone, propped sideways</option><option value="phone-handheld">Phone, handheld</option></select>
               <select id="framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
               <label class="field" id="custom-wrap" style="display:none"><input id="custom-framing" maxlength="300" placeholder="e.g. below the waist" /></label>
               <div class="rail-row"><button id="refresh-char" title="Refresh her frame">Her</button><button id="prompt-open" title="Edit her image prompt">Prompt</button></div>
             </div>
             <div class="rail" id="rail-you">
               <div class="rail-title">Your camera</div>
-              <select id="your-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped">Phone, propped</option><option value="phone-handheld">Phone, handheld</option></select>
+              <select id="your-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped-v">Phone, propped upright</option><option value="phone-propped-h">Phone, propped sideways</option><option value="phone-handheld">Phone, handheld</option></select>
               <select id="your-framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
               <label class="field" id="custom-your-wrap" style="display:none"><input id="custom-your-framing" maxlength="300" placeholder="e.g. face and shoulders" /></label>
               <div class="rail-row"><button id="refresh-user" title="Refresh your frame">You</button><button id="prompt-user-open" title="Edit your image prompt">Prompt</button></div>
@@ -1162,10 +1162,14 @@ class CandidElement extends HTMLElement {
       this.state.session = data.session;
       const savedSettings = data.session.settings || {};
       // "Remember for this chat" off means the look was for that call only.
-      this.state.settings =
+      const normalizeCamera = (value) => (value === "phone-propped" ? "phone-propped-v" : value);
+      this.state.settings = (
         savedSettings.remember === false
           ? { ...DEFAULT_SETTINGS, remember: false }
-          : { ...DEFAULT_SETTINGS, ...savedSettings };
+          : { ...DEFAULT_SETTINGS, ...savedSettings }
+      );
+      this.state.settings.herCamera = normalizeCamera(this.state.settings.herCamera);
+      this.state.settings.yourCamera = normalizeCamera(this.state.settings.yourCamera);
       this.applyInputHeight();
       this.positionFrame();
       this.positionPip();
@@ -1194,7 +1198,8 @@ class CandidElement extends HTMLElement {
   }
 
   cameraLabel(camera) {
-    if (camera === "phone-propped") return "phone, propped";
+    if (camera === "phone-propped-v") return "phone, propped upright";
+    if (camera === "phone-propped-h") return "phone, propped sideways";
     if (camera === "phone-handheld") return "phone, handheld";
     return "laptop webcam";
   }

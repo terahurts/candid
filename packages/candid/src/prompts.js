@@ -1,11 +1,22 @@
 import { appearanceText, clean, isBelowWaist, personaLook } from "./shared.js";
 
 export const cameraPhrase = (camera) => {
-  if (camera === "phone-propped")
-    return "a phone front camera propped on a nightstand or table, vertical, closer framing, soft indoor light";
+  if (camera === "phone-propped-v")
+    return "a phone front camera propped upright on a nightstand or table, vertical portrait framing, closer framing, soft indoor light, the phone resting still";
+  if (camera === "phone-propped-h")
+    return "a phone front camera propped sideways on a nightstand or table, landscape framing, wider view of the room either side of the subject, soft indoor light, the phone resting still";
   if (camera === "phone-handheld")
     return "a phone front camera held at arm's length, vertical, selfie angle, slight handheld motion, closer face";
   return "a laptop webcam across the desk, eye level, stable, the room and desk visible";
+};
+
+/** One camera means one camera: the other devices are not in the shot. */
+export const cameraTruth = (camera, name) => {
+  if (camera === "laptop")
+    return `The only camera is the laptop webcam. The laptop, its screen and any monitor are out of shot, and no phone or second camera is visible.`;
+  if (camera === "phone-propped-v" || camera === "phone-propped-h")
+    return `The only camera is ${name}'s phone, propped up and not held. Both hands are free, the phone itself is not in shot, and no laptop, monitor or second camera is visible.`;
+  return `The only camera is ${name}'s phone, held in one hand at arm's length. The phone itself is not in shot, and no laptop, monitor or second camera is visible.`;
 };
 
 export const framingPhrase = (framing, custom, camera) => {
@@ -40,7 +51,8 @@ const sizeForSide = (settings, framing, customFraming, camera) => {
   if (framing === "full") return tenEighty ? { width: 1152, height: 2048 } : { width: 768, height: 1536 };
   if (framing === "face" || framing === "bust") return tenEighty ? { width: 1152, height: 1536 } : { width: 768, height: 1024 };
   if (framing === "waist") return tenEighty ? { width: 1152, height: 1536 } : { width: 832, height: 1216 };
-  if (camera === "laptop") return tenEighty ? { width: 1920, height: 1080 } : { width: 1280, height: 720 };
+  if (camera === "laptop" || camera === "phone-propped-h")
+    return tenEighty ? { width: 1920, height: 1080 } : { width: 1280, height: 720 };
   return tenEighty ? { width: 1080, height: 1920 } : { width: 768, height: 1344 };
 };
 
@@ -111,6 +123,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
       guessLine,
       style,
       "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
+      cameraTruth(settings.herCamera, info.name),
       contentRule,
       refLine,
       info.instructions ? `Follow these character-specific image instructions: ${info.instructions}` : "",
@@ -128,6 +141,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
     guessLine,
     style,
     "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
+    cameraTruth(settings.herCamera, info.name),
     contentRule,
     refLine,
     info.instructions ? `Follow these character-specific image instructions: ${info.instructions}` : "",
@@ -148,6 +162,7 @@ export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, bri
     framingPhrase(settings.yourFraming, settings.customYourFraming, settings.yourCamera),
     sceneLine(brief),
     "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
+    cameraTruth(settings.yourCamera, info.name),
     contentRule,
     "If reference images are supplied, keep the person's face, hair and clothing consistent with them.",
   ]
