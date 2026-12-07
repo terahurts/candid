@@ -234,7 +234,7 @@ export async function activate(context) {
     const recent = await recentMessages(chatId);
     const chosen = side === "user" ? settings.yourOutfit : settings.herOutfit;
     const look = side === "user" ? settings.lookText || "" : "";
-    const key = JSON.stringify({ who, description, chosen, look, recent });
+    const key = JSON.stringify({ v: 2, who, description, chosen, look, recent });
     const cache = session.guessedOutfit || {};
     if (cache[side]?.key === key && cache[side]?.text) return cache[side].text;
     const connectionId =
@@ -558,5 +558,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.82" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.83" };
 }
