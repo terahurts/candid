@@ -833,6 +833,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .rail-row button { flex: 1; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.9); color: #fff; font-size: 11px; cursor: pointer; }
         #candid-overlay .rail-row button:hover { background: rgba(255,255,255,.12); }
         #candid-overlay .foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: linear-gradient(to top, rgba(0,0,0,.85), transparent); font-size: 12px; }
+        #candid-overlay #rails-toggle { display: none; }
         #candid-overlay .foot button, #candid-overlay .foot select { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.8); color: #fff; }
         #candid-overlay .split { flex: 0 0 9px; position: relative; cursor: col-resize; touch-action: none; z-index: 6; display: none; }
         #candid-overlay .split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: rgba(255,255,255,.07); }
@@ -938,6 +939,7 @@ class CandidElement extends HTMLElement {
           #candid-overlay .video { flex: 0 0 40%; min-height: 180px; }
           #candid-overlay .chat { width: 100%; flex: 1 1 0; min-height: 0; border-left: 0; border-top: 1px solid rgba(255,255,255,.08); }
           #candid-overlay .pip { width: 80px; height: 100px; right: 10px; bottom: 78px; border-radius: 12px; }
+          #candid-overlay #rails-toggle { display: inline-flex; align-items: center; justify-content: center; }
           #candid-overlay .rails { position: absolute; top: 6px; left: 6px; right: 6px; display: none; flex-direction: column; gap: 6px; }
           #candid-overlay .rails.show { display: flex; }
           #candid-overlay .rail { width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
