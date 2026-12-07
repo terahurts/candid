@@ -273,7 +273,7 @@ class CandidElement extends HTMLElement {
     pip.style.bottom = "auto";
   }
 
-  /** The Engine's own assembled prompt, sectioned the way Peek prompt shows it. */
+  /** ME's own peek-prompt route: the saved request for a reply, or the current context. */
   async peekPrompt(messageId = null) {
     const panel = $("peek", this._overlay);
     const body = $("peek-body", this._overlay);
@@ -283,9 +283,8 @@ class CandidElement extends HTMLElement {
     meta.textContent = "";
     this._peekPlain = "";
     try {
-      const request = { chatId: this.state.chatId, returnPrompt: true, streaming: false };
-      if (messageId) request.regenerateMessageId = messageId;
-      const res = await fetch("/api/generate/dryRun", {
+      const request = messageId ? { messageId } : { current: true };
+      const res = await fetch(`/api/chats/${encodeURIComponent(this.state.chatId)}/peek-prompt`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
         credentials: "include",
@@ -293,17 +292,20 @@ class CandidElement extends HTMLElement {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      const messages = data?.prompt?.messages || [];
-      const parameters = data?.parameters || {};
+      const messages = data?.messages || [];
+      const info = data?.generationInfo || {};
       this._peekSections = this.buildPeekSections(messages);
       const total = this._peekSections.reduce((sum, section) => sum + section.tokens, 0);
       const bits = [
-        [parameters.provider, parameters.model].filter(Boolean).join(" / "),
+        [info.provider, info.model].filter(Boolean).join(" / "),
         `${this._peekSections.length} sections`,
-        `~${total.toLocaleString()} tokens`,
+        info.tokensPrompt ? `${Number(info.tokensPrompt).toLocaleString()} prompt tokens` : `~${total.toLocaleString()} tokens`,
       ];
-      if (Number.isFinite(Number(parameters.temperature))) bits.push(`temp ${parameters.temperature}`);
-      if (Number.isFinite(Number(parameters.maxTokens))) bits.push(`max ${parameters.maxTokens}`);
+      if (Number.isFinite(Number(info.temperature))) bits.push(`temp ${info.temperature}`);
+      if (Number.isFinite(Number(info.maxTokens))) bits.push(`max ${info.maxTokens}`);
+      if (info.showThoughts === true) bits.push("thinking on");
+      if (info.reasoningEffort) bits.push(`reasoning ${info.reasoningEffort}`);
+      if (info.verbosity) bits.push(`verbosity ${info.verbosity}`);
       meta.textContent = bits.filter(Boolean).join(" \u00b7 ");
       body.textContent = "";
       this._peekPlain = messages.map((m) => String(m.content ?? "")).join("\n\n");
@@ -314,9 +316,18 @@ class CandidElement extends HTMLElement {
       const note = document.createElement("div");
       note.className = "peek-note";
       note.textContent = messageId
-        ? "The request as it would be sent for this reply. Built now, without sending anything."
+        ? data?.exact === false || data?.source === "live_preview"
+          ? "No saved model request was available for this reply, so this is a live best-effort preview assembled without sending."
+          : "The request as it was sent for this reply."
         : "The current context, built now from the chat as it is, without sending. Best effort: parts added only while a reply is written can be missing.";
       body.appendChild(note);
+      const decisions = data?.decisions;
+      if (decisions && Array.isArray(decisions.dropped) && decisions.dropped.length) {
+        const warn = document.createElement("div");
+        warn.className = "peek-note";
+        warn.textContent = `Decision questions over the per-turn limit (counted as no): ${decisions.dropped.length}.`;
+        body.appendChild(warn);
+      }
       this._peekSections.forEach((section, index) => body.appendChild(this.peekSectionRow(section, index === 0)));
     } catch (error) {
       body.textContent = "Could not read the prompt: " + error.message;
@@ -347,7 +358,7 @@ class CandidElement extends HTMLElement {
         continue;
       }
       flushHistory();
-      const tagPattern = /<([a-z_]+)>([\s\S]*?)<\/\1>/gi;
+      const tagPattern = /<([A-Za-z_][A-Za-z0-9_]*)>([\s\S]*?)<\/\1>/g;
       let last = 0;
       let match;
       let found = false;
@@ -368,24 +379,29 @@ class CandidElement extends HTMLElement {
   }
 
   peekLabel(tag) {
-    const name = String(tag || "").toLowerCase();
+    const raw = String(tag || "");
+    const name = raw.toLowerCase();
     const names = {
       instructions: "Instructions",
       system_prompt: "System prompt",
+      important_memories: "Important memories",
+      memories: "Memories",
       persona: "Persona",
       characters: "Characters",
       character_info: "Character info",
       lore: "Lore",
       context: "Context",
+      commands: "Commands",
       chat_history: "Chat history",
       last_message: "Last message",
       extension_preset: "Extension preset",
-      memories: "Memories",
       system: "System",
       user: "User",
       assistant: "Assistant",
     };
-    return names[name] || name || "Section";
+    if (names[name]) return names[name];
+    // A character's own block is wrapped in its name, which ME shows as written.
+    return raw || "Section";
   }
 
   peekSectionRow(section, open) {
