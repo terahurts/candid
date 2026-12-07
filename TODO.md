@@ -16,7 +16,8 @@
 
 ## Concurrency
 
-- [ ] Keep chat usable while a frame is rendering: sending must never wait on the image, and the composer stays enabled. This already holds (a reply arrived 4s into a 32s persona render); the only coupling left is the shared status line and the refresh buttons being disabled during that draw.
+- [x] Keep chat usable while a frame is rendering: sending never waits on the image and the composer stays enabled (a reply arrived 4s into a 32s persona render).
+- [ ] The only coupling left: the status line is shared, so a frame note overwrites the reply note, and the refresh buttons disable during a draw.
 
 ## Decided against
 
@@ -25,7 +26,7 @@
 ## Layout
 
 - [x] The chat panel can sit on the left or right (0.1.56), chosen per chat in the call settings. The phone layout stays stacked regardless.
-- [x] Both images drag to set where they sit (0.1.59): her frame and your PiP move freely, clamped inside the video pane, and the spot is remembered per chat. The PiP paints over her frame, the resize grip still works, and a double click puts either back to its default.
+- [x] Both images drag to set where they sit (0.1.61): her frame and your PiP move freely, clamped inside the video pane, and the spot is remembered per chat. The PiP paints over her frame, the resize grip still works, and a double click puts either back to its default. The drag is native-image-disabled and survives the layout pass (0.1.60, 0.1.61).
 
 ## Call view
 
@@ -38,7 +39,7 @@
 
 - [x] Add input boxes for the character's starting outfit and location, so the first frame is seeded from what the user writes rather than only from the card and the wardrobe.
 - [x] Allow a custom refresh interval: an "after X replies" number, instead of only the fixed 2 / 3 / 5 choices.
-- [x] Trigger a persona (user) frame regen from an inline instruction in `=equals=`. Any `=...=` in the message counts, the markers are removed, and the inner text stays so the character can react to it.
+- [x] Trigger a persona (user) frame regen from an inline instruction in `=equals=`. Any `=...=` in the message counts and sends one persona render. The markers stay in the chat text exactly as typed, rendered italic at 70% brightness, and are stored with the message so they survive a reload (0.1.62).
 - [x] Custom size is real: Width and Height fields appear when Custom is chosen, clamped to 256-2048.
 - [x] The persona renders at the same size classes as the character: 720, 1080 or custom, chosen from their own framing (verified 1152x1536 for bust at 1080).
 - [ ] (Low priority, may not be needed) Let the camera button save the persona frame too, not only the character's.
@@ -57,7 +58,7 @@
 
 ## Bugs
 
-- [x] The user frame did not update after a reply containing `=instructions=` alongside other text. Fixed in 0.1.36: any `=...=` counts, the markers are stripped, and the persona redraws.
+- [x] The user frame did not update after a reply containing `=instructions=` alongside other text. Fixed in 0.1.41: any `=...=` counts wherever it sits in the message, and the persona redraws. Since 0.1.62 the markers are kept in the text instead of stripped.
 
 ## Verification
 
