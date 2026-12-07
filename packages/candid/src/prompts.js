@@ -193,7 +193,7 @@ export const outfitGuessPrompt = (who, description, recent) => [
   {
     role: "system",
     content:
-      "You choose outfits for a one-to-one video call. Reply with one short sentence describing what the person is wearing, and nothing else. No preamble, no quotes.",
+      "You choose outfits for a one-to-one video call. Reply with the clothing only, as a noun phrase such as \"a navy hoodie and dark trousers\". No name, no \"wearing\", no full sentence, no preamble, no quotes.",
   },
   {
     role: "user",
@@ -201,7 +201,7 @@ export const outfitGuessPrompt = (who, description, recent) => [
       `Character: ${who}.`,
       description ? `Description: ${description}.` : "",
       `Recent messages:\n${recent || "(none yet)"}`,
-      `What is ${who} wearing right now on the video call? Reply with one short sentence.`,
+      `What is ${who} wearing right now on the video call? Reply with the clothing only.`,
     ]
       .filter(Boolean)
       .join("\n"),
