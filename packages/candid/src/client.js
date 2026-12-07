@@ -274,7 +274,7 @@ class CandidElement extends HTMLElement {
   }
 
   /** ME's own peek-prompt route: the saved request for a reply, or the current context. */
-  async peekPrompt(messageId = null) {
+  async peekPrompt(messageId = null, current = false) {
     const panel = $("peek", this._overlay);
     const body = $("peek-body", this._overlay);
     const meta = $("peek-meta", this._overlay);
@@ -282,8 +282,10 @@ class CandidElement extends HTMLElement {
     body.textContent = "Reading the prompt...";
     meta.textContent = "";
     this._peekPlain = "";
+    // The saved request carries what the reply really saw; the live build is the fallback.
+    const targetId = messageId || (current ? null : this.lastAssistantId());
     try {
-      const request = messageId ? { messageId } : { current: true };
+      const request = targetId ? { messageId: targetId } : { current: true };
       const res = await fetch(`/api/chats/${encodeURIComponent(this.state.chatId)}/peek-prompt`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
@@ -315,10 +317,10 @@ class CandidElement extends HTMLElement {
       }
       const note = document.createElement("div");
       note.className = "peek-note";
-      note.textContent = messageId
-        ? data?.exact === false || data?.source === "live_preview"
-          ? "No saved model request was available for this reply, so this is a live best-effort preview assembled without sending."
-          : "The request as it was sent for this reply."
+      note.textContent = targetId
+        ? data?.source === "cached" || data?.exact === true
+          ? "The request as it was sent for this reply. Saved before any summary or hiding that ran after it, so it can still hold messages left out now."
+          : "No saved model request was available for this reply, so this is a live best-effort preview assembled without sending."
         : "The current context, built now from the chat as it is, without sending. Best effort: parts added only while a reply is written can be missing.";
       body.appendChild(note);
       const decisions = data?.decisions;
@@ -332,6 +334,14 @@ class CandidElement extends HTMLElement {
     } catch (error) {
       body.textContent = "Could not read the prompt: " + error.message;
     }
+  }
+
+  lastAssistantId() {
+    const list = this.state.messages || [];
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      if (list[i]?.role === "assistant" && list[i]?.id) return list[i].id;
+    }
+    return null;
   }
 
   /** Split assembled messages into labelled sections, the shape ME's Peek prompt uses. */
@@ -827,6 +837,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .peek-sec { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; background: #111119; overflow: hidden; }
         #candid-overlay .peek-sec-head { width: 100%; display: flex; align-items: center; gap: 8px; background: none; border: 0; color: rgba(255,255,255,.85); padding: 9px 11px; font-size: 12px; cursor: pointer; text-align: left; }
         #candid-overlay .peek-sec-head:hover { background: rgba(255,255,255,.04); }
+        #candid-overlay .peek-sec-head > span:not(.chev):not(.tokens):not(.tag) { text-transform: uppercase; letter-spacing: .04em; }
         #candid-overlay .peek-sec-head .tag { color: rgba(255,255,255,.5); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
         #candid-overlay .peek-sec-head .tokens { margin-left: auto; color: rgba(255,255,255,.45); font-size: 11px; }
         #candid-overlay .peek-sec-head .chev { color: rgba(255,255,255,.4); font-size: 10px; }
@@ -972,7 +983,7 @@ class CandidElement extends HTMLElement {
           <div class="peek" id="peek">
             <div class="peek-card">
               <div class="peek-top"><strong>Assembled prompt</strong><span class="meta" id="peek-meta"></span><span class="grow"></span>
-                <div class="peek-actions"><button id="peek-copy" title="Copy the whole prompt as plain text, including closed sections">Copy</button></div>
+                <div class="peek-actions"><button id="peek-sent" title="The request as it was sent for the last reply">Sent request</button><button id="peek-current" title="Build the context now, without sending">Current context</button><button id="peek-copy" title="Copy the whole prompt as plain text, including closed sections">Copy</button></div>
                 <button id="peek-close" class="peek-close">Close</button>
               </div>
               <div class="peek-body" id="peek-body"></div>
@@ -1332,6 +1343,8 @@ class CandidElement extends HTMLElement {
     $("peek-open", this._overlay).addEventListener("click", () => this.peekPrompt());
     $("peek-close", this._overlay).addEventListener("click", () => this.closePeek());
     $("peek-copy", this._overlay).addEventListener("click", () => this.copyPeek());
+    $("peek-sent", this._overlay).addEventListener("click", () => this.peekPrompt(this.lastAssistantId() || null, false));
+    $("peek-current", this._overlay).addEventListener("click", () => this.peekPrompt(null, true));
     $("split", this._overlay).addEventListener("pointerdown", (event) => this.startChatResize(event));
     $("split", this._overlay).addEventListener("dblclick", () => {
       this.state.settings.chatWidth = null;
