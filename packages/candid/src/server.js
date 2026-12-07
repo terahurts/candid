@@ -183,7 +183,7 @@ export async function activate(context) {
       .join("\n");
   }
 
-  async function directorBrief(chatId, settings, character, persona, characterOutfit, personaOutfit) {
+  async function directorBrief(chatId, settings, character, persona, characterOutfit, personaOutfit, previous) {
     const chat = await runtime.persistence.getChat(chatId);
     const session = await getSession(chatId);
     const connectionId = session.conversationConnectionId || settings.conversationConnectionId || chat?.connectionId || null;
@@ -202,6 +202,12 @@ export async function activate(context) {
         personaNote: settings.personaBriefMode === "custom" ? settings.personaBriefNote : "",
         initialLocation: settings.initialLocation || "",
         initialOutfit: settings.initialOutfit || "",
+        previousOutfits: previous
+          ? JSON.stringify({
+              character: { room: previous.character?.room, outfit: previous.character?.outfit },
+              persona: { room: previous.persona?.room, outfit: previous.persona?.outfit },
+            })
+          : "",
         recent,
       }),
       { temperature: 0.4, maxTokens: 600 },
@@ -322,6 +328,7 @@ export async function activate(context) {
           persona ? personaInfo(persona) : null,
           characterOutfit,
           personaOutfit,
+          session.brief || null,
         ).catch(() => null);
         if (!brief) return reply.status(502).send({ error: "The director could not produce a brief" });
         if (firstScene) {
@@ -501,5 +508,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.75" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.77" };
 }

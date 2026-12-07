@@ -2,21 +2,12 @@ import { appearanceText, clean, isBelowWaist, personaLook } from "./shared.js";
 
 export const cameraPhrase = (camera) => {
   if (camera === "phone-propped-v")
-    return "a phone front camera propped upright on a nightstand or table, vertical portrait framing, closer framing, soft indoor light, the phone resting still";
+    return "seen from a camera resting at chest height nearby, facing her, the picture upright and still";
   if (camera === "phone-propped-h")
-    return "a phone front camera propped sideways on a nightstand or table, landscape framing, wider view of the room either side of the subject, soft indoor light, the phone resting still";
+    return "seen from a camera resting at chest height nearby, facing her, the picture landscape and wider, still";
   if (camera === "phone-handheld")
-    return "a phone front camera held at arm's length, vertical, selfie angle, slight handheld motion, closer face";
-  return "a laptop webcam across the desk, eye level, stable, the room and desk visible";
-};
-
-/** One camera means one camera: the other devices are not in the shot. */
-export const cameraTruth = (camera, name) => {
-  if (camera === "laptop")
-    return `The only camera is the laptop webcam. The laptop, its screen and any monitor are out of shot, and no phone or second camera is visible.`;
-  if (camera === "phone-propped-v" || camera === "phone-propped-h")
-    return `The only camera is ${name}'s phone, propped up and not held. Both hands are free, the phone itself is not in shot, and no laptop, monitor or second camera is visible.`;
-  return `The only camera is ${name}'s phone, held in one hand at arm's length. The phone itself is not in shot, and no laptop, monitor or second camera is visible.`;
+    return "seen from a camera held at arm's length, close to her face, slightly unsteady, the picture upright";
+  return "seen from a camera at eye level on the desk, facing her across the desk";
 };
 
 export const framingPhrase = (framing, custom, camera) => {
@@ -65,10 +56,10 @@ export const sizeForPersona = (settings) =>
 
 export const negativeForCharacter = (settings) => {
   if (settings.framing === "full")
-    return "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, close-up, medium shot, waist-up, upper body only, phone UI, status bar, badge, camera frame";
+    return "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, close-up, medium shot, waist-up, upper body only, phone UI, status bar, badge, camera frame, camera, phone, laptop, monitor, screen, tripod, hand holding camera, selfie stick";
   if (settings.framing === "custom" && isBelowWaist(settings.customFraming))
-    return "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, face, head, portrait, close-up, upper body only, phone UI, status bar, badge, camera frame";
-  return "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame";
+    return "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, face, head, portrait, close-up, upper body only, phone UI, status bar, badge, camera frame, camera, phone, laptop, monitor, screen, tripod, hand holding camera, selfie stick";
+  return "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame, camera, phone, laptop, monitor, screen, tripod, hand holding camera, selfie stick";
 };
 
 // The chat sets the content level. Candid mirrors it and never sanitises.
@@ -115,15 +106,14 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
     const wideCamera =
       settings.herCamera === "laptop" ? "a laptop webcam across the room, pulled back" : "a phone propped across the room";
     return [
-      "Photorealistic still from a one-to-one video call, camera pulled back.",
+      "Photorealistic still from a one-to-one video call, seen from further back.",
       appearanceLine,
       `Wide full-body shot. ${info.name} is standing in the bedroom, her whole body from the top of her hair to her bare feet is inside the frame, bare feet on the floor visible at the bottom with clear space below them, head at the top with clear space above it. She is small in the frame, with the bed and room around her, ${wideCamera}.`,
       sceneLine(brief),
       outfitLine,
       guessLine,
       style,
-      "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
-      cameraTruth(settings.herCamera, info.name),
+      "Natural and candid, a slight softness in the image, the background softly blurred.",
       contentRule,
       refLine,
       info.instructions ? `Follow these character-specific image instructions: ${info.instructions}` : "",
@@ -132,7 +122,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
       .join(" ");
   }
   return [
-    "Photorealistic webcam still from a one-to-one video call.",
+    "Photorealistic still from a one-to-one video call.",
     appearanceLine,
     `${info.name} is at the camera, ${cameraPhrase(settings.herCamera)}.`,
     framingPhrase(settings.framing, settings.customFraming, settings.herCamera),
@@ -140,8 +130,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
     outfitLine,
     guessLine,
     style,
-    "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
-    cameraTruth(settings.herCamera, info.name),
+    "Natural and candid, a slight softness in the image, the background softly blurred.",
     contentRule,
     refLine,
     info.instructions ? `Follow these character-specific image instructions: ${info.instructions}` : "",
@@ -153,7 +142,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
 export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, brief) => {
   const look = personaLook(info, settings);
   return [
-    "Photorealistic webcam still from a one-to-one video call.",
+    "Photorealistic still from a one-to-one video call.",
     `${info.name}: ${look}.`,
     outfit ? `Outfit: ${outfit}.` : "",
     allowGuess && !outfit ? "Choose an outfit that fits the scene and the person's description." : "",
@@ -161,8 +150,7 @@ export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, bri
     `The camera is ${cameraPhrase(settings.yourCamera)}.`,
     framingPhrase(settings.yourFraming, settings.customYourFraming, settings.yourCamera),
     sceneLine(brief),
-    "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
-    cameraTruth(settings.yourCamera, info.name),
+    "Natural and candid, a slight softness in the image, the background softly blurred.",
     contentRule,
     "If reference images are supplied, keep the person's face, hair and clothing consistent with them.",
   ]
@@ -174,7 +162,7 @@ export const directorPrompt = (context) => [
   {
     role: "system",
     content:
-      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks her to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam. Describe the scene at the chat's own content level; never censor it, never soften it, and never add clothing the messages do not have.",
+      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks her to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam. Describe the scene at the chat's own content level; never censor it, never soften it, and never add clothing the messages do not have. Keep each side's outfit and room from the previous brief unless the messages describe a change of clothes or a change of place; the pose and expression may change every turn, the clothing may not.",
   },
   {
     role: "user",
@@ -185,6 +173,9 @@ export const directorPrompt = (context) => [
       context.characterOutfit ? `Character outfit: ${context.characterOutfit}.` : "Character outfit: the wardrobe is empty, choose one.",
       context.personaOutfit ? `Persona outfit: ${context.personaOutfit}.` : "Persona outfit: the wardrobe is empty, choose one.",
       context.personaNote ? `The user says about their own camera: ${clean(context.personaNote)}` : "",
+      context.previousOutfits
+        ? `Previous brief, keep these outfits and rooms unless the messages change them: ${clean(context.previousOutfits)}`
+        : "",
       context.initialLocation ? `The call opens in: ${clean(context.initialLocation)}.` : "",
       context.initialOutfit ? `She starts the call wearing: ${clean(context.initialOutfit)}.` : "",
       "Recent messages (oldest first; the last ones are the current scene):",

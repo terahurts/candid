@@ -43,7 +43,7 @@ const normWords = (value) =>
 
 class CandidElement extends HTMLElement {
   static PERSONA_NEGATIVE =
-    "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame";
+    "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame, camera, phone, laptop, monitor, screen, tripod, hand holding camera, selfie stick";
 
   set view(value) {
     this._view = value;
