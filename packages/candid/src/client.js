@@ -2596,7 +2596,7 @@ class CandidElement extends HTMLElement {
     if (id === "anime") return "anime style, illustration, clean lineart, detailed eyes";
     if (id === "digital-painting") return "digital painting, painterly, rich lighting";
     if (id === "cinematic") return "cinematic lighting, shallow depth of field, film still";
-    return "photorealistic, natural skin texture, candid, webcam quality";
+    return "photorealistic, natural skin texture, candid";
   }
 
   async preview() {

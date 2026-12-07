@@ -2,12 +2,12 @@ import { appearanceText, clean, isBelowWaist, personaLook } from "./shared.js";
 
 export const cameraPhrase = (camera) => {
   if (camera === "phone-propped-v")
-    return "seen from a camera resting at chest height nearby, facing her, the picture upright and still";
+    return "seen at chest height from a short distance away, the picture upright and still";
   if (camera === "phone-propped-h")
-    return "seen from a camera resting at chest height nearby, facing her, the picture landscape and wider, still";
+    return "seen at chest height from a short distance away, the picture landscape and wider, still";
   if (camera === "phone-handheld")
-    return "seen from a camera held at arm's length, close to her face, slightly unsteady, the picture upright";
-  return "seen from a camera at eye level on the desk, facing her across the desk";
+    return "seen at arm's length, close, slightly unsteady";
+  return "seen at eye level from across the desk";
 };
 
 export const framingPhrase = (framing, custom, camera) => {
@@ -91,10 +91,11 @@ const sceneLine = (brief) => {
 export const characterPrompt = (info, settings, outfit, item, allowGuess, styleTags, brief) => {
   const appearance = appearanceText(info, settings.herAppearance || "auto");
   const transformation = !!(item && item.mode === "transformation" && outfit);
+  const tidy = (value) => clean(value).replace(/[.\s]+$/, "");
   const appearanceLine = transformation
-    ? `${info.name}: ${outfit}.`
+    ? `${info.name}: ${tidy(outfit)}.`
     : appearance
-      ? `${info.name}: ${appearance}.`
+      ? `${info.name}: ${tidy(appearance)}.`
       : "";
   const outfitLine = !transformation && outfit ? `Outfit: ${outfit}.` : "";
   const guessLine =
@@ -124,7 +125,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
   return [
     "Photorealistic still from a one-to-one video call.",
     appearanceLine,
-    `${info.name} is at the camera, ${cameraPhrase(settings.herCamera)}.`,
+    `${info.name} is in the shot, ${cameraPhrase(settings.herCamera)}.`,
     framingPhrase(settings.framing, settings.customFraming, settings.herCamera),
     sceneLine(brief),
     outfitLine,
@@ -147,7 +148,7 @@ export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, bri
     outfit ? `Outfit: ${outfit}.` : "",
     allowGuess && !outfit ? "Choose an outfit that fits the scene and the person's description." : "",
     styleSuffix(styleTags),
-    `The camera is ${cameraPhrase(settings.yourCamera)}.`,
+    `${info.name} is in the shot, ${cameraPhrase(settings.yourCamera)}.`,
     framingPhrase(settings.yourFraming, settings.customYourFraming, settings.yourCamera),
     sceneLine(brief),
     "Natural and candid, a slight softness in the image, the background softly blurred.",
@@ -162,7 +163,7 @@ export const directorPrompt = (context) => [
   {
     role: "system",
     content:
-      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks her to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam. Describe the scene at the chat's own content level; never censor it, never soften it, and never add clothing the messages do not have. Keep each side's outfit and room from the previous brief unless the messages describe a change of clothes or a change of place; the pose and expression may change every turn, the clothing may not.",
+      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks her to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam. Describe the scene at the chat's own content level; never censor it, never soften it, and never add clothing the messages do not have. Keep each side's outfit and room from the previous brief unless the messages describe a change of clothes or a change of place; the pose and expression may change every turn, the clothing may not. Never name a camera, phone, laptop, monitor or any device in these fields: say what the person is doing, not what is filming her.",
   },
   {
     role: "user",
