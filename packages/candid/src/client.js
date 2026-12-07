@@ -824,6 +824,14 @@ class CandidElement extends HTMLElement {
         #candid-overlay .pip.dragging { cursor: grabbing; }
         #candid-overlay .pip img { width: 100%; height: 100%; object-fit: cover; display: none; user-select: none; -webkit-user-drag: none; }
         #candid-overlay .pip img.ready { display: block; }
+        #candid-overlay .rails { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; z-index: 5; pointer-events: none; }
+        #candid-overlay .rail { pointer-events: auto; display: flex; flex-direction: column; gap: 6px; width: 158px; padding: 8px; border-radius: 12px; background: rgba(12,12,18,.82); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(6px); font-size: 11px; color: #cbd5e1; }
+        #candid-overlay .rail-title { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #fb7185; }
+        #candid-overlay .rail select, #candid-overlay .rail input { width: 100%; box-sizing: border-box; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,14,20,.9); color: #fff; font: 11px/1.2 system-ui, sans-serif; }
+        #candid-overlay .rail .field { margin: 0; gap: 3px; font-size: 10px; }
+        #candid-overlay .rail-row { display: flex; gap: 6px; }
+        #candid-overlay .rail-row button { flex: 1; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.9); color: #fff; font-size: 11px; cursor: pointer; }
+        #candid-overlay .rail-row button:hover { background: rgba(255,255,255,.12); }
         #candid-overlay .foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: linear-gradient(to top, rgba(0,0,0,.85), transparent); font-size: 12px; }
         #candid-overlay .foot button, #candid-overlay .foot select { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.8); color: #fff; }
         #candid-overlay .split { flex: 0 0 9px; position: relative; cursor: col-resize; touch-action: none; z-index: 6; display: none; }
@@ -930,6 +938,13 @@ class CandidElement extends HTMLElement {
           #candid-overlay .video { flex: 0 0 40%; min-height: 180px; }
           #candid-overlay .chat { width: 100%; flex: 1 1 0; min-height: 0; border-left: 0; border-top: 1px solid rgba(255,255,255,.08); }
           #candid-overlay .pip { width: 80px; height: 100px; right: 10px; bottom: 78px; border-radius: 12px; }
+          #candid-overlay .rails { position: absolute; top: 6px; left: 6px; right: 6px; display: none; flex-direction: column; gap: 6px; }
+          #candid-overlay .rails.show { display: flex; }
+          #candid-overlay .rail { width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
+          #candid-overlay .rail-title { display: none; }
+          #candid-overlay .rail select, #candid-overlay .rail input { width: auto; flex: 1 1 120px; }
+          #candid-overlay .rail .field { flex: 1 1 100%; }
+          #candid-overlay .rail-row { flex: 1 1 100%; }
           #candid-overlay .foot { gap: 6px; padding: 8px 10px 10px; font-size: 11px; }
           #candid-overlay .foot button, #candid-overlay .foot select { height: 34px; padding: 0 9px; }
           #candid-overlay #status { flex: 1 1 100%; min-height: 14px; }
@@ -976,13 +991,26 @@ class CandidElement extends HTMLElement {
           <div class="frame-handle" id="frame-handle" title="Drag to resize her frame. Double-click to reset."></div>
           <div class="empty" id="char-empty">Connecting camera...</div>
           <div class="pip"><img id="user-img" alt="" /><div class="empty" id="user-empty">You</div></div>
+          <div class="rails">
+            <div class="rail" id="rail-char">
+              <div class="rail-title">Her camera</div>
+              <select id="her-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped">Phone, propped</option><option value="phone-handheld">Phone, handheld</option></select>
+              <select id="framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
+              <label class="field" id="custom-wrap" style="display:none"><input id="custom-framing" maxlength="300" placeholder="e.g. below the waist" /></label>
+              <div class="rail-row"><button id="refresh-char" title="Refresh her frame">Her</button><button id="prompt-open" title="Edit her image prompt">Prompt</button></div>
+            </div>
+            <div class="rail" id="rail-you">
+              <div class="rail-title">Your camera</div>
+              <select id="your-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped">Phone, propped</option><option value="phone-handheld">Phone, handheld</option></select>
+              <select id="your-framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
+              <label class="field" id="custom-your-wrap" style="display:none"><input id="custom-your-framing" maxlength="300" placeholder="e.g. face and shoulders" /></label>
+              <div class="rail-row"><button id="refresh-user" title="Refresh your frame">You</button><button id="prompt-user-open" title="Edit your image prompt">Prompt</button></div>
+            </div>
+          </div>
           <div class="foot">
             <button id="refresh">Refresh both</button>
-            <button id="refresh-char" title="Refresh her frame">Her</button>
-            <button id="refresh-user" title="Refresh your frame">You</button>
-            <button id="prompt-open" title="Inspect or edit the image prompt">Prompt</button>
             <button id="refresh-cancel" title="Cancel the current refresh" style="display:none">Cancel</button>
-            <select id="quick-framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom...</option></select>
+            <button id="rails-toggle" title="Show the camera and framing controls">Cameras</button>
             <span id="status">Ready.</span>
           </div>
         </section>
@@ -1010,9 +1038,6 @@ class CandidElement extends HTMLElement {
           <div class="grid">
             <section class="col">
               <h3>Her side</h3>
-              <label class="field">Her camera
-                <select id="her-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped">Phone, propped</option><option value="phone-handheld">Phone, handheld</option></select>
-              </label>
               <label class="field">Character image
                 <select id="her-ref"><option value="sheet">Character sheet (avatar fallback)</option><option value="avatar">Avatar</option><option value="off">Off</option></select>
               </label>
@@ -1028,27 +1053,12 @@ class CandidElement extends HTMLElement {
               <label class="field">Starting outfit
                 <input id="initial-outfit" maxlength="300" placeholder="e.g. a white vest and black shorts" />
               </label>
-              <label class="field">Framing
-                <select id="framing"><option value="auto">Auto</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
-              </label>
-              <label class="field" id="custom-wrap" style="display:none">Custom framing
-                <input id="custom-framing" maxlength="300" placeholder="e.g. below the waist" />
-              </label>
-              <label class="field">Your framing
-                <select id="your-framing"><option value="auto">Auto</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
-              </label>
               <label class="field">Chat panel
                 <select id="chat-side"><option value="right">Right</option><option value="left">Left</option></select>
-              </label>
-              <label class="field" id="custom-your-wrap" style="display:none">Custom framing (you)
-                <input id="custom-your-framing" maxlength="300" placeholder="e.g. face and shoulders" />
               </label>
             </section>
             <section class="col">
               <h3>Your side</h3>
-              <label class="field">Your camera
-                <select id="your-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped">Phone, propped</option><option value="phone-handheld">Phone, handheld</option></select>
-              </label>
               <label class="field">Your image
                 <select id="your-ref"><option value="sheet">Sheet (avatar fallback)</option><option value="avatar">Avatar</option><option value="off">Off</option></select>
               </label>
@@ -1329,16 +1339,60 @@ class CandidElement extends HTMLElement {
     $("refresh-char", this._overlay).addEventListener("click", () => this.refresh("char"));
     $("refresh-user", this._overlay).addEventListener("click", () => this.refresh("user"));
     $("refresh-cancel", this._overlay).addEventListener("click", () => this.cancel());
-    $("quick-framing", this._overlay).addEventListener("change", async (event) => {
-      const value = event.target.value;
-      if (value === "custom") {
-        this.showSetup(true);
-        return;
-      }
-      this.state.settings = { ...this.state.settings, framing: value };
-      this.state.charSrc = null;
+    // Her side: everything about her camera lives beside her frame.
+    $("her-camera", this._overlay).addEventListener("change", async (event) => {
+      this.state.settings = { ...this.state.settings, herCamera: event.target.value };
+      $("subtitle", this._overlay).textContent = this.cameraLabel(this.state.settings.herCamera);
       await this.saveSettings();
       this.refresh("char");
+    });
+    $("framing", this._overlay).addEventListener("change", async (event) => {
+      const value = event.target.value;
+      $("custom-wrap", this._overlay).style.display = value === "custom" ? "" : "none";
+      this.state.settings = { ...this.state.settings, framing: value };
+      await this.saveSettings();
+      if (value !== "custom") this.refresh("char");
+    });
+    let framingTimer = null;
+    $("custom-framing", this._overlay).addEventListener("input", () => {
+      clearTimeout(framingTimer);
+      framingTimer = setTimeout(async () => {
+        this.state.settings = { ...this.state.settings, customFraming: $("custom-framing", this._overlay).value.trim() };
+        await this.saveSettings();
+        this.refresh("char");
+      }, 700);
+    });
+    // Your side mirrors it beside your own frame.
+    $("your-camera", this._overlay).addEventListener("change", async (event) => {
+      this.state.settings = { ...this.state.settings, yourCamera: event.target.value };
+      await this.saveSettings();
+      this.refresh("user");
+    });
+    $("your-framing", this._overlay).addEventListener("change", async (event) => {
+      const value = event.target.value;
+      $("custom-your-wrap", this._overlay).style.display = value === "custom" ? "" : "none";
+      this.state.settings = { ...this.state.settings, yourFraming: value };
+      await this.saveSettings();
+      if (value !== "custom") this.refresh("user");
+    });
+    let yourFramingTimer = null;
+    $("custom-your-framing", this._overlay).addEventListener("input", () => {
+      clearTimeout(yourFramingTimer);
+      yourFramingTimer = setTimeout(async () => {
+        this.state.settings = {
+          ...this.state.settings,
+          customYourFraming: $("custom-your-framing", this._overlay).value.trim(),
+        };
+        await this.saveSettings();
+        this.refresh("user");
+      }, 700);
+    });
+    $("prompt-user-open", this._overlay).addEventListener("click", async () => {
+      await this.preview();
+      $("prompt-user", this._overlay)?.focus();
+    });
+    $("rails-toggle", this._overlay).addEventListener("click", () => {
+      this._overlay.querySelector(".rails")?.classList.toggle("show");
     });
     $("send", this._overlay).addEventListener("click", () => this.send());
     $("stop", this._overlay).addEventListener("click", () => this.abortGeneration());
@@ -1360,13 +1414,7 @@ class CandidElement extends HTMLElement {
       this.applyChatWidth();
       void this.saveSettings();
     });
-    $("your-framing", this._overlay).addEventListener("change", () => {
-      $("custom-your-wrap", this._overlay).style.display =
-        $("your-framing", this._overlay).value === "custom" ? "" : "none";
-    });
-    $("framing", this._overlay).addEventListener("change", () => {
-      $("custom-wrap", this._overlay).style.display = $("framing", this._overlay).value === "custom" ? "" : "none";
-    });
+
     $("defaults", this._overlay).addEventListener("click", () => {
       this.state.settings = { ...DEFAULT_SETTINGS };
       this.fillForm();
@@ -1486,7 +1534,6 @@ class CandidElement extends HTMLElement {
     const inputBox = $("input", this._overlay);
     if (inputBox) inputBox.style.height = s.inputHeight ? `${Math.round(s.inputHeight)}px` : "";
     $("agent-on", this._overlay).checked = (this.state.context?.activeAgentIds || []).includes("candid");
-    $("quick-framing", this._overlay).value = s.framing;
     this.populateOutfits();
   }
 
@@ -1572,7 +1619,6 @@ class CandidElement extends HTMLElement {
     };
     this.state.settings = next;
     $("subtitle", this._overlay).textContent = this.cameraLabel(next.herCamera);
-    $("quick-framing", this._overlay).value = next.framing;
     return next;
   }
 
