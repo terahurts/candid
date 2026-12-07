@@ -6,7 +6,7 @@ import {
   stripNamePrefix,
   stripTags,
 } from "./shared.js";
-import { characterPrompt, negativeForCharacter, personaPrompt, sizeForCharacter, sizeForPersona } from "./prompts.js";
+import { characterPrompt, contentSafeNegatives, negativeForCharacter, personaPrompt, sizeForCharacter, sizeForPersona } from "./prompts.js";
 
 const HOST = globalThis.__MARINARA_HOST__;
 const CSRF = { "x-marinara-csrf": "1" };
@@ -2116,7 +2116,8 @@ class CandidElement extends HTMLElement {
     const prompt =
       String(overrides.character || "").trim() ||
       characterPrompt(info, s, finalOutfit, outfit.item, outfit.allowGuess, this.styleTags(), brief?.character);
-    const characterNegative = String(overrides.characterNegative || "").trim() || negativeForCharacter(s);
+    const characterNegative =
+      String(overrides.characterNegative || "").trim() || contentSafeNegatives(negativeForCharacter(s));
     this.setStatus("Drawing " + info.name + "...");
     const res = await api("/api/characters/avatar-generation", {
       method: "POST",
@@ -2163,7 +2164,7 @@ class CandidElement extends HTMLElement {
       String(overrides.persona || "").trim() ||
       personaPrompt(info, s, finalOutfit, outfit.allowGuess, this.styleTags(), brief?.persona);
     const personaNegative =
-      String(overrides.personaNegative || "").trim() || CandidElement.PERSONA_NEGATIVE;
+      String(overrides.personaNegative || "").trim() || contentSafeNegatives(CandidElement.PERSONA_NEGATIVE);
     const prompt = instruction ? `${basePrompt} Right now: ${instruction}.` : basePrompt;
     this.setStatus("Drawing " + info.name + "...");
     const res = await api("/api/characters/avatar-generation", {
@@ -2241,10 +2242,10 @@ class CandidElement extends HTMLElement {
     const overrides = this.state.settings.promptOverrides || {};
     $("prompt-char", this._overlay).value = String(overrides.character || "").trim() || charText;
     $("prompt-char-neg", this._overlay).value =
-      String(overrides.characterNegative || "").trim() || negativeForCharacter(this.state.settings);
+      String(overrides.characterNegative || "").trim() || contentSafeNegatives(negativeForCharacter(this.state.settings));
     $("prompt-user", this._overlay).value = String(overrides.persona || "").trim() || userText;
     $("prompt-user-neg", this._overlay).value =
-      String(overrides.personaNegative || "").trim() || CandidElement.PERSONA_NEGATIVE;
+      String(overrides.personaNegative || "").trim() || contentSafeNegatives(CandidElement.PERSONA_NEGATIVE);
     const edited = Object.values(overrides).some((value) => String(value || "").trim());
     $("prompt-meta", this._overlay).textContent =
       size.width + "x" + size.height +

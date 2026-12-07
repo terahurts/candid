@@ -59,6 +59,18 @@ export const negativeForCharacter = (settings) => {
   return "text, watermark, logo, UI, collage, split screen, extra people, deformed hands, plastic skin, cropped head, phone UI, status bar, badge, camera frame";
 };
 
+// The chat sets the content level. Candid mirrors it and never sanitises.
+const contentRule =
+  "Match the chat exactly. If the scene is intimate or explicit, render it that way. Never dress the figure beyond what the scene says, never soften the pose, never censor.";
+
+/** A style may change the look, never the content level: no censorship tokens survive. */
+export const contentSafeNegatives = (text) =>
+  String(text || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part && !/^(nsfw|nude|nudity|explicit|no nudity|no nsfw)$/i.test(part))
+    .join(", ");
+
 const styleSuffix = (styleTags) => {
   const tags = clean(styleTags);
   return tags ? `Style: ${tags}.` : "";
@@ -99,6 +111,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
       guessLine,
       style,
       "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
+      contentRule,
       refLine,
       info.instructions ? `Follow these character-specific image instructions: ${info.instructions}` : "",
     ]
@@ -115,6 +128,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
     guessLine,
     style,
     "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
+    contentRule,
     refLine,
     info.instructions ? `Follow these character-specific image instructions: ${info.instructions}` : "",
   ]
@@ -134,6 +148,7 @@ export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, bri
     framingPhrase(settings.yourFraming, settings.customYourFraming, settings.yourCamera),
     sceneLine(brief),
     "Natural skin texture, natural and candid, slight webcam softness, the background softly blurred. No text, no UI, no watermark, no collage, no extra people, no deformed hands.",
+    contentRule,
     "If reference images are supplied, keep the person's face, hair and clothing consistent with them.",
   ]
     .filter(Boolean)
@@ -144,7 +159,7 @@ export const directorPrompt = (context) => [
   {
     role: "system",
     content:
-      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks her to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam.",
+      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks her to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam. Describe the scene at the chat's own content level; never censor it, never soften it, and never add clothing the messages do not have.",
   },
   {
     role: "user",
