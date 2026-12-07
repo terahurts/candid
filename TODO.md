@@ -51,14 +51,14 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 
 ## Candid chrome
 
-- [ ] Move Candid's main screen buttons from the top right to the centre of the header, so ME's own buttons cannot sit on top of them.
-- [ ] Remove the Peek button above the chat window. The client-side peek modal and its splitter go with it; the server route can stay for diagnosis.
+- [x] Candid's main screen buttons sit in the centre of the header (0.1.88), measured against the overlay: actions centre 560, overlay centre 560. On a phone they fall back to the right so the title keeps its room.
+- [x] The header Peek button is gone (0.1.88). The modal is kept because ME's per-reply eye in the transcript still opens it, and the server route stays for diagnosis.
 
 ## Call view
 
 - [x] Draw the character frame at its native resolution, with a drag grip that resizes the whole image element as a unit. Native unless the frame would not fit the call pane, then it starts fitted; the grip scales from 0.1x to 3x, so 1:1 is reachable. No crop or pan.
-- [ ] Countdown to the next automatic frame, counted in replies remaining because frames refresh on the reply interval, not on a clock. Shown with the status line; resets when either side's frame is drawn.
-- [ ] Attach the frame resize grip to the outside corner of the image it resizes, so it stays findable once the frame is dragged or scaled.
+- [x] Replies remaining to the next frame (0.1.91) sit beside the status line: "Next frame in 3 replies", "Next frame on her next reply" when one is already due, "Manual refresh only" when the interval is off. It resets when a draw happens.
+- [x] The resize grip rides the frame's outside bottom-right corner (0.1.89), staying within the video pane however far the frame is dragged.
 - [x] Hang up: a red end-call button in the header closes the call, keeps the agent on the chat and says "Call ended."
 - [x] Hang up ends the call in the prompt context (0.1.86): the session carries an `active` flag, hang up sets it false, and the context line becomes "The call with <name> has ended." instead of claiming a live call. Verified on the sandbox by reading the assembled prompt through `dryRun` with `returnPrompt`: on call, ended, and back on call all read correctly. ME's own peek (`current: true`) does not include package prompt contexts, so use dryRun to inspect it.
 - [x] Starting a call announces it: the live block opens with "You are on a one-to-one video call with <name>.", so the start note already existed. Both notes are once per call by construction, since the block is built from the session and not appended per turn. Still to decide: whether they should also appear as messages in the transcript.
@@ -100,7 +100,7 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 
 - [x] The user frame did not update after a reply containing `=instructions=` alongside other text. Fixed in 0.1.41: any `=...=` counts wherever it sits in the message, and the persona redraws. Since 0.1.62 the markers are kept in the text instead of stripped.
 
-- [ ] The message edit box is narrower than the chat frame; it should fill the chat pane's width, like the composer does.
+- [x] Editing a message spans the chat pane (0.1.90): measured 351 of 361 px of usable width, 97%.
 
 ## Verification
 
