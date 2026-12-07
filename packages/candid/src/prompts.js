@@ -201,7 +201,7 @@ export const outfitGuessPrompt = (who, description, recent) => [
       `Character: ${who}.`,
       description ? `Description: ${description}.` : "",
       `Recent messages:\n${recent || "(none yet)"}`,
-      `What is ${who} wearing right now on the video call? Reply with the clothing only.`,
+      `What is ${who} wearing right now on the video call? Reply with ${who}'s own clothing only, never another person's outfit and never the same answer twice for different people. Reply with the clothing only.`,
     ]
       .filter(Boolean)
       .join("\n"),
