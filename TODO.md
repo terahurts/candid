@@ -1,6 +1,8 @@
 # TODO
 
-## Group calls
+## Group calls (on hold)
+
+Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so the questions are not re-argued from scratch.
 
 - [ ] Decide whether to support group chats at all. If yes: at most five participants including the user; each extra participant drops every character frame to 1/5 resolution, with an option to keep one participant at full size (Zoom/Teams style); frames refresh on that participant's turn rather than all at once.
 - [ ] Test render speed at 1/5 of the main frame resolution, and look for a faster path than five sequential ComfyUI renders (smaller latent, fewer steps, a single batched job, or a lower-quality preview pass).
