@@ -30,6 +30,7 @@
 ## Layout
 
 - [x] The chat panel can sit on the left or right (0.1.56), chosen per chat in the call settings. The phone layout stays stacked regardless.
+- [ ] Make the chat pane's width adjustable by dragging the divider between the chat and the video on desktop, clamped so neither pane collapses, remembered per chat, and a double click on the divider resets it. The phone layout keeps its stacked panes.
 - [x] Both images drag to set where they sit (0.1.61): her frame and your PiP move freely, clamped inside the video pane, and the spot is remembered per chat. The PiP paints over her frame, the resize grip still works, and a double click puts either back to its default. The drag is native-image-disabled and survives the layout pass (0.1.60, 0.1.61).
 
 ## Call view
@@ -38,6 +39,11 @@
 - [x] Hang up: a red end-call button in the header closes the call, keeps the agent on the chat and says "Call ended."
 - [x] Reply status: three typing dots in the transcript and "She is writing..." in the status line while a reply streams.
 - [x] The chat input resizes vertically by a grip above it, 44px to half the pane, and the height is remembered per chat.
+
+## Controls
+
+- [ ] Move the per-side controls out of the settings sheet and into the video area beside the existing redraw buttons: her camera type, her framing and custom note, and the image prompt inspector on her side of the pane, and your camera type, your framing and your prompt inspector on your side. Left column for her, right column for yours. The settings sheet keeps only what is not about the current picture. On a phone the columns collapse so the frame stays visible.
+- [ ] Add conversation mode's peek prompt to Candid's chat pane: show the parts the Engine actually injects for the next reply, read-only, the same way convo mode does.
 
 ## Call settings
 
