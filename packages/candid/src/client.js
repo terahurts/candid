@@ -422,9 +422,26 @@ class CandidElement extends HTMLElement {
   }
 
   async copyPeek() {
+    const text = this._peekPlain || "";
     try {
-      await navigator.clipboard.writeText(this._peekPlain || "");
+      await navigator.clipboard.writeText(text);
       this.setStatus("Prompt copied.");
+      return;
+    } catch {
+      /* clipboard refused; fall back to a selection copy */
+    }
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.top = "-1000px";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand("copy");
+      area.remove();
+      this.setStatus(copied ? "Prompt copied." : "Could not copy the prompt.");
     } catch {
       this.setStatus("Could not copy the prompt.");
     }
