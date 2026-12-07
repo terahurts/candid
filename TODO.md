@@ -42,7 +42,7 @@
 
 ## Controls
 
-- [ ] Move the per-side controls out of the settings sheet and into the video area beside the existing redraw buttons: her camera type, her framing and custom note, and the image prompt inspector on her side of the pane, and your camera type, your framing and your prompt inspector on your side. Left column for her, right column for yours. The settings sheet keeps only what is not about the current picture. On a phone the columns collapse so the frame stays visible.
+- [x] The per-side controls live beside their frames (0.1.74): her camera, framing, custom note, Her and Prompt in a left rail; your camera, framing, custom note, You and Prompt in a right rail. Both write straight to the chat settings and redraw that side on change (custom framing debounces 0.7s). The settings sheet keeps what is not about the current picture, the foot bar keeps Refresh both, Cancel and the status line, and on a phone the rails collapse behind a Cameras button in the foot.
 - [x] Peek prompt in Candid's chat pane (0.1.65): a Peek button in the chat head reads `POST /api/generate/dryRun` with `returnPrompt`, shows every assembled message with its role, names the injected parts with their depth, highlights those ranges in the text, and names the model. Read-only, no side effects.
   - The test chat injects no labelled depth parts today (no authors note, no lorebook at depth), so the highlight path is verified with a synthetic part rather than live data.
 
