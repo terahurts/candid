@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { DEFAULT_SETTINGS, PACKAGE_ID, clean, normalizeWardrobe } from "./shared.js";
-import { briefBlock, consentPrompt, directorPrompt, outfitGuessPrompt } from "./prompts.js";
+import { briefBlock, consentPrompt, decidePrompt, directorPrompt, outfitGuessPrompt } from "./prompts.js";
 
 const DOC_PREFIX = `${PACKAGE_ID}:`;
 const MAX_FRAME_BYTES = 12 * 1024 * 1024;
@@ -336,6 +336,28 @@ export async function activate(context) {
         return reply.send({ text });
       });
 
+      // One short turn that reads her actual reply and says whether she agreed.
+      router.post("/decide/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const answer = clean(String(req.body?.answer || ""));
+        if (!answer) return reply.send({ accept: false });
+        const session = await getSession(chatId);
+        const { character } = await chatPeople(chatId).catch(() => ({ character: null }));
+        const who = character ? characterInfo(character).name : "the character";
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        const connectionId =
+          session.conversationConnectionId || session.settings?.conversationConnectionId || chat?.connectionId || null;
+        if (!connectionId) return reply.send({ accept: true });
+        try {
+          const model = await runtime.languageModels.resolveForRequest({ chatConnectionId: connectionId });
+          const completion = await model.chatComplete(decidePrompt(who, answer), { temperature: 0, maxTokens: 24 });
+          const parsed = runtime.json.parseJsonish(String(completion.content || "")) || {};
+          return reply.send({ accept: parsed.accept !== false });
+        } catch {
+          return reply.send({ accept: true });
+        }
+      });
+
       router.post("/consent/:chatId", async (req, reply) => {
         const { chatId } = req.params;
         const session = await getSession(chatId);
@@ -602,5 +624,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.100" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.101" };
 }

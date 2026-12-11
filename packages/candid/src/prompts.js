@@ -216,6 +216,14 @@ export const consentPrompt = (who, personaName, recent) => [
   { role: "user", content: `Recent messages:\n${recent || "(nothing yet)"}\n\n${personaName} is calling you on video now. Do you pick up? Reply with the JSON only.` },
 ];
 
+export const decidePrompt = (who, answer) => [
+  {
+    role: "system",
+    content: `You read one reply by ${who} in a private chat and decide one thing: did ${who} agree to take the video call the other person just offered? Answer with JSON only: {"accept": true} or {"accept": false}. A reply that says yes, picks up, agrees, or answers as if the camera is already on is true. A reply that says no, refuses, says they are busy, asks to wait, or changes the subject is false.`,
+  },
+  { role: "user", content: `The reply:\n${answer}` },
+];
+
 export const briefBlock = (brief, characterName, personaName) => {
   if (!brief || !brief.character || !brief.persona) return "";
   const c = brief.character;

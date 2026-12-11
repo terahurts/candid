@@ -567,6 +567,14 @@ class CandidElement extends HTMLElement {
   renderLauncherIcon() {
     const button = this._launcherButton;
     if (!button) return;
+    if (this._launcherBusy) {
+      button.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12M8 3v3a4 4 0 0 0 8 0V3M8 21v-3a4 4 0 0 1 8 0v3"/></svg>';
+      button.style.color = "#fbbf24";
+      button.title = "Waiting for her answer";
+      button.setAttribute("aria-label", button.title);
+      return;
+    }
     const live = this.callIsLive();
     const icon = live
       ? '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.3-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14Z"/></svg>'
@@ -2547,18 +2555,101 @@ class CandidElement extends HTMLElement {
     if (!this.state?.settings?.askToAccept) return this.open();
     const chatId = this.state?.chatId || this._props?.chatId;
     if (!chatId) return this.open();
-    let answer = { accept: true, note: "" };
+    this._launcherBusy = true;
+    this.renderLauncherIcon();
     try {
-      answer = await api(`/api/candid/consent/${encodeURIComponent(chatId)}`, { method: "POST", body: "{}" });
+      const reply = await this.requestCallReply();
+      let accept = true;
+      if (reply) {
+        try {
+          const decided = await api(`/api/candid/decide/${encodeURIComponent(chatId)}`, {
+            method: "POST",
+            body: JSON.stringify({ answer: reply }),
+          });
+          accept = decided?.accept !== false;
+        } catch {
+          /* a failed decision must never block the call */
+        }
+      }
+      if (!accept) {
+        this.showNote("She is not picking up. Her reply is in the chat.", "Call not taken");
+        return;
+      }
+      return this.open();
+    } finally {
+      this._launcherBusy = false;
+      this.renderLauncherIcon();
+    }
+  }
+
+  /** Ask ME for a real reply to the call, and read it back off the stream. */
+  async requestCallReply() {
+    const chatId = this.state?.chatId || this._props?.chatId;
+    if (!chatId) return "";
+    const persona = this.state?.context?.persona?.name || "the other person";
+    const body = {
+      chatId,
+      userMessage: `[Video call] ${persona} is calling you on video. Answer them, and make it clear whether you pick up.`,
+      streaming: true,
+      skipPresenceDelay: true,
+    };
+    if (this.state?.session?.conversationConnectionId) body.connectionId = this.state.session.conversationConnectionId;
+    let res;
+    try {
+      res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
     } catch {
-      /* a failed decision must never block the call */
+      return "";
     }
-    if (answer?.accept === false) {
-      this.showNote(answer.note || "She does not pick up.", "Call declined");
-      return;
+    if (!res.ok || !res.body) return "";
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let reply = "";
+    while (true) {
+      const read = await reader.read();
+      if (read.done) break;
+      buffer += decoder.decode(read.value, { stream: true });
+      let split;
+      while ((split = buffer.indexOf("\n\n")) >= 0) {
+        const chunk = buffer.slice(0, split);
+        buffer = buffer.slice(split + 2);
+        for (const line of chunk.split("\n")) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = line.slice(6).trim();
+          if (!payload || payload === "[DONE]") continue;
+          let event;
+          try {
+            event = JSON.parse(payload);
+          } catch {
+            continue;
+          }
+          const data = event.data || {};
+          if (event.type === "message_saved" && data.role === "assistant" && data.content) reply = data.content;
+          else if (typeof data.token === "string") reply += data.token;
+          else if (typeof data.delta === "string") reply += data.delta;
+        }
+      }
     }
-    if (answer?.note) this.showNote(answer.note, "She picks up");
-    return this.open();
+    if (this._overlay) void this.reloadMessages();
+    return String(reply || "").trim();
+  }
+
+  /** Pull the transcript again, so a reply written while the call was closed shows up. */
+  async reloadMessages() {
+    try {
+      const chatId = this.state?.chatId || this._props?.chatId;
+      const messages = await api(`/api/chats/${encodeURIComponent(chatId)}/messages`);
+      this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
+      this.renderMessages();
+      this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
+    } catch {
+      /* the next open reloads anyway */
+    }
   }
 
   /** Right-click the launcher: the quick switch for her say-so. */
