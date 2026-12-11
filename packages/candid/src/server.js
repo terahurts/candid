@@ -359,7 +359,7 @@ export async function activate(context) {
             temperature: 0.7,
             maxTokens: 120,
           });
-          const parsed = parseJsonish(String(completion.content || "")) || {};
+          const parsed = runtime.json.parseJsonish(String(completion.content || "")) || {};
           const accept = parsed.accept !== false;
           const note = clean(String(parsed.note || "")).slice(0, 160);
           return reply.send({ accept, note, skipped: false });
@@ -602,5 +602,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.99" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.100" };
 }
