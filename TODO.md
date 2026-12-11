@@ -103,6 +103,12 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 
 ## Bugs
 
+- [ ] (Testing round, sandbox) Exactly one image reference per frame: the character sheet or the avatar, never both. A second reference appears to come from the "use previous frame" path.
+- [ ] (Testing round) The frame prompt opens with "Photorealistic still from a one-to-one video call" whatever style is chosen, which fights the style. Drop it and lead with the chosen style's text.
+- [ ] (Testing round) Auto-refresh never fires: the reply counter does not fall and frames only change on a manual refresh.
+- [ ] (Testing round) "Refresh both" reports only the persona in the status line; the character's note is written and immediately overwritten.
+- [ ] (Testing round) Stale style: render with one style, advance the chat, switch style profile and redraw, and the new prompt still carries the old style text. Resetting the call does not clear it either. Suspect: the stored frame prompt / prompt overrides surviving a style change, so the redraw path reuses the stored prompt instead of rebuilding it from the current settings.
+
 - [x] The user frame did not update after a reply containing `=instructions=` alongside other text. Fixed in 0.1.41: any `=...=` counts wherever it sits in the message, and the persona redraws. Since 0.1.62 the markers are kept in the text instead of stripped.
 
 - [x] Editing a message spans the chat pane (0.1.90): measured 351 of 361 px of usable width, 97%.
