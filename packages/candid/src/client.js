@@ -2551,10 +2551,21 @@ class CandidElement extends HTMLElement {
 
   /** Opening or resuming a call, with her say-so first when the chat asks for it. */
   async launcherAction() {
-    if (this.callIsLive()) return this.open();
-    if (!this.state?.settings?.askToAccept) return this.open();
     const chatId = this.state?.chatId || this._props?.chatId;
     if (!chatId) return this.open();
+    // The launcher can be clicked before this element has any state, so the
+    // call's real status and the setting come from the server.
+    let ask = !!this.state?.settings?.askToAccept;
+    try {
+      const data = await api(`/api/candid/context/${encodeURIComponent(chatId)}`);
+      this._callLive = !!data?.session?.active;
+      ask = !!data?.session?.settings?.askToAccept;
+      this.renderLauncherIcon();
+    } catch {
+      /* offline: fall back to whatever this instance already knows */
+    }
+    if (this.callIsLive()) return this.open();
+    if (!ask) return this.open();
     this._launcherBusy = true;
     this.renderLauncherIcon();
     try {
