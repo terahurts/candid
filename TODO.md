@@ -97,6 +97,10 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
   - Ignore: a user-side note ("[Missed call] Candid call at HH:MM; you did not answer.") is written to the chat so she can see it and comment.
   - A request older than five minutes stops showing the box.
 
+## Wording
+
+- [ ] (Low priority) Replace "her", "she" and "she is calling" style copy with the character's name, or neutral wording, across the whole project: launcher titles, call banner, status lines, prompt text, docs. Candid is not tied to one gender of character, and the copy reads as if it were.
+
 ## Bugs
 
 - [x] The user frame did not update after a reply containing `=instructions=` alongside other text. Fixed in 0.1.41: any `=...=` counts wherever it sits in the message, and the persona redraws. Since 0.1.62 the markers are kept in the text instead of stripped.
