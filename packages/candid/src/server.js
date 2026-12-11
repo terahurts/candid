@@ -349,8 +349,9 @@ export async function activate(context) {
         const who = character ? characterInfo(character).name : "the character";
         const them = persona ? personaInfo(persona).name : "the user";
         const recent = await recentMessages(chatId);
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
         const connectionId =
-          session.conversationConnectionId || session.settings?.conversationConnectionId || null;
+          session.conversationConnectionId || session.settings?.conversationConnectionId || chat?.connectionId || null;
         if (!connectionId) return reply.send({ accept: true, note: "", skipped: true });
         try {
           const model = await runtime.languageModels.resolveForRequest({ chatConnectionId: connectionId });
@@ -601,5 +602,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.98" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.99" };
 }

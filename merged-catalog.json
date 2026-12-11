@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T07:23:42.969Z",
+  "generatedAt": "2026-12-11T07:25:11.492Z",
   "packages": [
     {
       "manifest": {
@@ -5137,7 +5137,7 @@
         },
         "id": "candid",
         "name": "Candid",
-        "version": "0.1.98",
+        "version": "0.1.99",
         "description": "A one-to-one video call surface with generated camera stills, wardrobe outfits and a two-way visual brief.",
         "engine": {
           "min": "2.5.3",
@@ -5175,8 +5175,8 @@
           },
           {
             "path": "server.mjs",
-            "sha256": "7d64321c6a0887d39ac2a029ed459185188e2ec818543fce85f92b09b769cbff",
-            "bytes": 31523
+            "sha256": "f978818d7c1da0d6b12f4ee4f481a225fb35fa69b0d060587568ac897cf38c9e",
+            "bytes": 31627
           },
           {
             "path": "client.js",
@@ -5187,9 +5187,9 @@
       },
       "category": "misc",
       "artifact": {
-        "url": "https://raw.githubusercontent.com/terahurts/candid/main/artifacts/candid-0.1.98.zip",
-        "sha256": "360da5112c78cafd8693df6c13ebbef657e432cdfe92519b36dccd808363a06a",
-        "bytes": 177885
+        "url": "https://raw.githubusercontent.com/terahurts/candid/main/artifacts/candid-0.1.99.zip",
+        "sha256": "1c1c302762433fa851d933d7ba71c21f5ef9e6a3e7a519cdbe7ca280f04402ae",
+        "bytes": 177989
       }
     }
   ]
