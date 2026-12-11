@@ -2497,6 +2497,29 @@ class CandidElement extends HTMLElement {
     $("refresh-cancel", this._overlay).style.display = "none";
   }
 
+  /**
+   * The capability record hands a package the card's `data`, which does not carry the
+   * sheet, so read the persona card itself. Cached per chat: one GET per call.
+   */
+  async personaSheetId(info) {
+    const id = info?.id;
+    if (!id) return null;
+    if (!this._personaSheet || this._personaSheet.id !== id) {
+      let sheetId = null;
+      let allowed = false;
+      try {
+        const card = await api(`/api/characters/personas/${encodeURIComponent(id)}`);
+        sheetId = typeof card?.characterSheetImageId === "string" ? card.characterSheetImageId : null;
+        const flag = card?.useCharacterSheetAsReference;
+        allowed = flag === true || flag === "true";
+      } catch {
+        /* no card read: fall back to the avatar */
+      }
+      this._personaSheet = { id, sheetId, allowed };
+    }
+    return this._personaSheet.sheetId && this._personaSheet.allowed ? this._personaSheet.sheetId : null;
+  }
+
   async sheetUrl(kind, id, sheetId) {
     if (!id || !sheetId) return null;
     try {
@@ -2869,7 +2892,7 @@ class CandidElement extends HTMLElement {
     const refs = [];
     if (s.yourRef !== "off") {
       let primary = null;
-      const sheet = await this.sheetUrl("persona", info.id, info.sheetImageId);
+      const sheet = await this.sheetUrl("persona", info.id, info.sheetImageId || (await this.personaSheetId(info)));
       if (s.yourRef === "sheet" && sheet) primary = await this.dataUrl(sheet, 768);
       if (!primary) primary = await this.dataUrl(info.avatarPath, 768);
       if (primary) refs.push(primary);
