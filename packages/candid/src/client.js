@@ -2859,7 +2859,7 @@ class CandidElement extends HTMLElement {
       characterPrompt(info, s, finalOutfit, outfit.item, outfit.allowGuess, this.styleTags(), brief?.character);
     const characterNegative =
       String(overrides.characterNegative || "").trim() || contentSafeNegatives(negativeForCharacter(s));
-    this.setStatus("Drawing " + info.name + "...");
+    this.setStatus("Drawing " + info.name + " with " + refs.length + " reference" + (refs.length === 1 ? "" : "s") + "...");
     const res = await api("/api/characters/avatar-generation", {
       method: "POST",
       body: JSON.stringify({
@@ -2907,7 +2907,7 @@ class CandidElement extends HTMLElement {
     const personaNegative =
       String(overrides.personaNegative || "").trim() || contentSafeNegatives(CandidElement.PERSONA_NEGATIVE);
     const prompt = instruction ? `${basePrompt} Right now: ${instruction}.` : basePrompt;
-    this.setStatus("Drawing " + info.name + "...");
+    this.setStatus("Drawing " + info.name + " with " + refs.length + " reference" + (refs.length === 1 ? "" : "s") + "...");
     const res = await api("/api/characters/avatar-generation", {
       method: "POST",
       body: JSON.stringify({
@@ -2924,7 +2924,7 @@ class CandidElement extends HTMLElement {
     const webp = await this.toWebp(res.image);
     const saved = await api(`/api/candid/frame/${encodeURIComponent(this.state.chatId)}`, {
       method: "POST",
-      body: JSON.stringify({ side: "persona", base64: webp, width: size.width, height: size.height, prompt, brief, signature: this.personaSettingsSignature(), messageCount: this.state.messages.length }),
+      body: JSON.stringify({ side: "persona", base64: webp, width: size.width, height: size.height, prompt, brief, signature: this.personaSettingsSignature() + " refs:" + refs.length, messageCount: this.state.messages.length }),
     });
     this.state.frames.persona = saved.frame;
     this.state.userSrc = webp;
