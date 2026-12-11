@@ -559,6 +559,24 @@ class CandidElement extends HTMLElement {
     this._overlay.dataset.chatSide = side === "left" ? "left" : "right";
   }
 
+  /** A live call gets the white play icon; anything else gets the green camera. */
+  callIsLive() {
+    return !!(this.state?.session?.active && this.state?.frames?.character);
+  }
+
+  renderLauncherIcon() {
+    const button = this._launcherButton;
+    if (!button) return;
+    const live = this.callIsLive();
+    const icon = live
+      ? '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.3-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14Z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>';
+    button.innerHTML = icon;
+    button.style.color = live ? "#f8fafc" : "#22c55e";
+    button.title = live ? "Back to the open call" : "Start a Candid call";
+    button.setAttribute("aria-label", button.title);
+  }
+
   showLauncher(show) {
     if (!this._launcher) return;
     // The button lays its icon out with flex; clearing display would drop it
@@ -576,6 +594,7 @@ class CandidElement extends HTMLElement {
     button.setAttribute("aria-label", "Start a Candid call");
     button.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>';
+    this._launcherButton = button;
     button.style.cssText = [
       "position:fixed",
       "left:0",
@@ -800,6 +819,8 @@ class CandidElement extends HTMLElement {
     this.hideCallBanner();
     // Opening the call IS the start of a call: the context must say so, or a
     // second call reads as a continuation of the one that already ended.
+    this.state.session = { ...(this.state.session || {}), active: true };
+    this.renderLauncherIcon();
     void this.setCallActive(true);
     if (this._overlay) {
       this._overlay.style.display = "block";
@@ -1214,6 +1235,7 @@ class CandidElement extends HTMLElement {
       if (!data.session?.setupDone) this.state.setupOpen = !this.state.frames.character;
       this.showSetup(this.state.setupOpen);
       this.setStatus(data.imageConnectionId ? "Ready." : "No image model set for this chat.");
+      this.renderLauncherIcon();
     } catch (error) {
       this.setStatus("Load failed: " + error.message);
     }
@@ -1227,11 +1249,11 @@ class CandidElement extends HTMLElement {
   }
 
   bind() {
+    // Only the red hang-up ends a call. Closing drops back to the chat with the
+    // call still live, so her context keeps the camera on.
     $("close", this._overlay).addEventListener("click", () => {
       this._overlay.style.display = "none";
       this.showLauncher(true);
-      this.setStatus("Call closed.");
-      void this.setCallActive(false);
     });
     $("settings", this._overlay).addEventListener("click", () => {
       this.fillForm();
@@ -1477,6 +1499,8 @@ class CandidElement extends HTMLElement {
       this._overlay.style.display = "none";
       this.showLauncher(true);
       this.setStatus("Call ended.");
+      this.state.session = { ...(this.state.session || {}), active: false };
+      this.renderLauncherIcon();
       void this.setCallActive(false);
     });
     $("size", this._overlay).addEventListener("change", () => {
