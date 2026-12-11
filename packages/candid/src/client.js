@@ -819,7 +819,8 @@ class CandidElement extends HTMLElement {
     this.hideCallBanner();
     // Opening the call IS the start of a call: the context must say so, or a
     // second call reads as a continuation of the one that already ended.
-    this.state.session = { ...(this.state.session || {}), active: true };
+    // No state access here: on a fresh mount the launcher can fire before the
+    // instance has state, and an exception here stops the call opening at all.
     this._callLive = true;
     this.renderLauncherIcon();
     void this.setCallActive(true);
@@ -1501,7 +1502,6 @@ class CandidElement extends HTMLElement {
       this._overlay.style.display = "none";
       this.showLauncher(true);
       this.setStatus("Call ended.");
-      this.state.session = { ...(this.state.session || {}), active: false };
       this._callLive = false;
       this.renderLauncherIcon();
       void this.setCallActive(false);
@@ -2535,6 +2535,7 @@ class CandidElement extends HTMLElement {
   /** The text model writes the outfit once; the image model is never asked to invent clothes. */
   /** The prompt context says whether a call is live; hang up must clear the claim, not just the UI. */
   async setCallActive(active) {
+    if (!this.state?.chatId) return;
     try {
       await api(`/api/candid/active/${encodeURIComponent(this.state.chatId)}`, {
         method: "POST",
