@@ -103,11 +103,11 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 
 ## Bugs
 
-- [ ] (Testing round, sandbox) Exactly one image reference per frame: the character sheet or the avatar, never both. A second reference appears to come from the "use previous frame" path.
-- [ ] (Testing round) The frame prompt opens with "Photorealistic still from a one-to-one video call" whatever style is chosen, which fights the style. Drop it and lead with the chosen style's text.
-- [ ] (Testing round) Auto-refresh never fires: the reply counter does not fall and frames only change on a manual refresh.
-- [ ] (Testing round) "Refresh both" reports only the persona in the status line; the character's note is written and immediately overwritten.
-- [ ] (Testing round) Stale style: render with one style, advance the chat, switch style profile and redraw, and the new prompt still carries the old style text. Resetting the call does not clear it either. Suspect: the stored frame prompt / prompt overrides surviving a style change, so the redraw path reuses the stored prompt instead of rebuilding it from the current settings.
+- [x] One reference per frame (0.1.109): sheet or avatar, never both, and the previous frame is only used when the card reference is off. Verified: status reads "(1 reference)" on both sides.
+- [x] The prompt leads with the chosen style (0.1.109): the fixed "Photorealistic still…" opener is gone and ME's profile text is the first sentence. Verified: both prompts open "Style: Anime illustration with clean character design…".
+- [x] Auto-refresh fires (0.1.109): the gap is measured against the frame actually on screen (stored messageCount, not a session counter), checked after every reply and on reload. Verified at refreshEvery=1: a reply flipped the countdown to due and both frames redrew without a manual click.
+- [x] Both draws are named in one line (0.1.109): "Drawing Fred Jones (1 reference) and Daphne Blake (1 reference)…", then "Frames updated." Verified.
+- [x] A saved prompt override stops applying once the settings it was written against change (0.1.109): overrides carry a settings signature, and an override with no signature or a stale one is ignored, so the prompt rebuilds. The inspector shows the same rule.
 
 - [x] The user frame did not update after a reply containing `=instructions=` alongside other text. Fixed in 0.1.41: any `=...=` counts wherever it sits in the message, and the persona redraws. Since 0.1.62 the markers are kept in the text instead of stripped.
 
