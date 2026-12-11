@@ -1154,7 +1154,7 @@ class CandidElement extends HTMLElement {
               </label>
               <p class="hint">0 refreshes only when you ask. Any other number refreshes after that many replies.</p>
               <label class="field">Image style
-                <select id="style-profile"><option value="photorealistic">Photorealistic</option><option value="cinematic">Cinematic</option><option value="anime">Anime</option><option value="digital-painting">Digital Painting</option></select>
+                <select id="style-profile"><option value="photorealistic">Photorealistic</option></select>
               </label>
               <label class="check"><input type="checkbox" id="remember" checked /> Remember for this chat</label>
               <label class="check"><input type="checkbox" id="ask-accept" /> Let her decide whether to take your calls</label>
@@ -1234,6 +1234,7 @@ class CandidElement extends HTMLElement {
       this.positionFrame();
       this.positionPip();
       this.applyChatWidth();
+      await this.loadStyleProfiles();
       this.state.frames = data.session.frames || { character: null, persona: null };
       this.state.lastAssistantCount = data.session.lastFrameAssistantCount || 0;
       const chatName = data.character?.name || data.chat?.name || "Candid";
@@ -2935,12 +2936,53 @@ class CandidElement extends HTMLElement {
     void this.saveSettings();
   }
 
+  /** The style text belongs to ME: read its profiles rather than keep a copy that drifts. */
   styleTags() {
+    const profiles = this._styleProfiles || [];
     const id = this.state.settings.styleProfileId;
-    if (id === "anime") return "anime style, illustration, clean lineart, detailed eyes";
-    if (id === "digital-painting") return "digital painting, painterly, rich lighting";
-    if (id === "cinematic") return "cinematic lighting, shallow depth of field, film still";
+    const profile = profiles.find((p) => p.id === id) || profiles.find((p) => p.id === "photorealistic");
+    const text = String(profile?.text || "").trim();
+    if (text) return text;
     return "photorealistic, natural skin texture, candid";
+  }
+
+  async loadStyleProfiles() {
+    let profiles = [];
+    let fallbackDefault = "";
+    try {
+      const ui = await api("/api/app-settings/ui");
+      const stored = ui?.imageStyleProfiles;
+      if (stored && Array.isArray(stored.profiles) && stored.profiles.length) {
+        profiles = stored.profiles.map((p) => ({
+          id: String(p.id || ""),
+          name: String(p.name || p.id || "Style"),
+          text: String(p.styleText || ""),
+        }));
+        fallbackDefault = String(stored.defaultProfileId || "");
+      }
+    } catch {
+      /* ME's settings are optional: the built-in text still works */
+    }
+    if (!profiles.length) {
+      profiles = [
+        { id: "photorealistic", name: "Photorealistic", text: "photorealistic, natural skin texture, candid" },
+        { id: "cinematic", name: "Cinematic", text: "cinematic lighting, shallow depth of field, film still" },
+        { id: "anime", name: "Anime", text: "anime style, illustration, clean lineart, detailed eyes" },
+        { id: "digital-painting", name: "Digital Painting", text: "digital painting, painterly, rich lighting" },
+      ];
+    }
+    this._styleProfiles = profiles.filter((p) => p.id && p.id !== "off");
+    const select = $("style-profile", this._overlay);
+    if (select) {
+      const chosen = this.state.settings.styleProfileId;
+      select.innerHTML = this._styleProfiles
+        .map((p) => `<option value="${p.id}">${p.name.replace(/</g, "&lt;")}</option>`)
+        .join("");
+      const ids = this._styleProfiles.map((p) => p.id);
+      const value = ids.includes(chosen) ? chosen : ids.includes(fallbackDefault) ? fallbackDefault : ids[0];
+      if (value) select.value = value;
+      this.state.settings = { ...this.state.settings, styleProfileId: select.value || chosen };
+    }
   }
 
   async preview() {
