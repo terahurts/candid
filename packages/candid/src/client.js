@@ -672,7 +672,11 @@ class CandidElement extends HTMLElement {
         suppressClick = false;
         return;
       }
-      this.open();
+      void this.launcherAction();
+    });
+    button.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      this.showLauncherMenu();
     });
     button.addEventListener("pointercancel", () => {
       dragging = false;
@@ -1145,6 +1149,8 @@ class CandidElement extends HTMLElement {
                 <select id="style-profile"><option value="photorealistic">Photorealistic</option><option value="cinematic">Cinematic</option><option value="anime">Anime</option><option value="digital-painting">Digital Painting</option></select>
               </label>
               <label class="check"><input type="checkbox" id="remember" checked /> Remember for this chat</label>
+              <label class="check"><input type="checkbox" id="ask-accept" /> Let her decide whether to take your calls</label>
+              <p class="hint">She answers before the call opens, and a decline costs no renders. Skipped when she asked for the call herself.</p>
               <label class="check"><input type="checkbox" id="agent-on" checked /> Candid on this chat</label>
               <p class="hint">Turn this off to remove Candid from the chat's agents. The call closes and the launcher hides; add it again from the Agents panel.</p>
               <p class="hint">Auto uses the wardrobe default, then the first item. No outfit uses the card as written.</p>
@@ -1605,6 +1611,7 @@ class CandidElement extends HTMLElement {
     $("chat-connection", this._overlay).value = this.state.session?.conversationConnectionId || "";
     $("last-frame", this._overlay).checked = s.useLastFrame !== false;
     $("remember", this._overlay).checked = s.remember !== false;
+    $("ask-accept", this._overlay).checked = !!s.askToAccept;
     $("custom-width", this._overlay).value = String(s.customWidth || 768);
     $("custom-height", this._overlay).value = String(s.customHeight || 1024);
     $("custom-size", this._overlay).style.display = s.size === "custom" ? "flex" : "none";
@@ -1685,6 +1692,7 @@ class CandidElement extends HTMLElement {
       styleProfileId: $("style-profile", this._overlay).value,
       useLastFrame: $("last-frame", this._overlay).checked,
       remember: $("remember", this._overlay).checked,
+      askToAccept: $("ask-accept", this._overlay).checked,
       customWidth: Math.min(
         2048,
         Math.max(256, Number.parseInt($("custom-width", this._overlay).value, 10) || 768),
@@ -2531,6 +2539,117 @@ class CandidElement extends HTMLElement {
       img.onerror = () => resolve(dataUrl);
       img.src = dataUrl;
     });
+  }
+
+  /** Opening or resuming a call, with her say-so first when the chat asks for it. */
+  async launcherAction() {
+    if (this.callIsLive()) return this.open();
+    if (!this.state?.settings?.askToAccept) return this.open();
+    const chatId = this.state?.chatId || this._props?.chatId;
+    if (!chatId) return this.open();
+    let answer = { accept: true, note: "" };
+    try {
+      answer = await api(`/api/candid/consent/${encodeURIComponent(chatId)}`, { method: "POST", body: "{}" });
+    } catch {
+      /* a failed decision must never block the call */
+    }
+    if (answer?.accept === false) {
+      this.showNote(answer.note || "She does not pick up.", "Call declined");
+      return;
+    }
+    if (answer?.note) this.showNote(answer.note, "She picks up");
+    return this.open();
+  }
+
+  /** Right-click the launcher: the quick switch for her say-so. */
+  showLauncherMenu() {
+    this._launcherMenu?.remove();
+    const button = this._launcherButton;
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    const menu = document.createElement("div");
+    menu.id = "candid-launcher-menu";
+    menu.style.cssText = [
+      "position:fixed",
+      `left:${Math.round(rect.left)}px`,
+      `top:${Math.round(rect.bottom + 6)}px`,
+      "z-index:72",
+      "min-width:190px",
+      "padding:6px",
+      "border-radius:10px",
+      "border:1px solid var(--border, rgba(255,255,255,.18))",
+      "background:var(--card, #14141c)",
+      "color:var(--foreground, #e2e8f0)",
+      "box-shadow:0 10px 28px rgba(0,0,0,.4)",
+      "font:12px/1.4 system-ui, sans-serif",
+    ].join(";");
+    const item = (label, onClick, ticked) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = `${ticked ? "\u2713 " : ""}${label}`;
+      b.style.cssText =
+        "display:block;width:100%;text-align:left;padding:7px 9px;border-radius:7px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer";
+      b.addEventListener("click", () => {
+        menu.remove();
+        this._launcherMenu = null;
+        onClick();
+      });
+      return b;
+    };
+    menu.appendChild(
+      item("Ask her first", async () => {
+        this.state.settings = { ...this.state.settings, askToAccept: !this.state.settings.askToAccept };
+        this.fillForm();
+        await this.saveSettings();
+        this.setStatus(this.state.settings.askToAccept ? "She decides whether to take the call." : "Calls connect straight away.");
+      }, !!this.state?.settings?.askToAccept),
+    );
+    menu.appendChild(
+      item("Call settings", () => {
+        if (!this._overlay) return;
+        this._overlay.style.display = "block";
+        this.fillForm();
+        this.showSetup(true);
+      }, false),
+    );
+    document.body.appendChild(menu);
+    this._launcherMenu = menu;
+    const close = (event) => {
+      if (menu.contains(event.target)) return;
+      menu.remove();
+      this._launcherMenu = null;
+      document.removeEventListener("pointerdown", close, true);
+    };
+    setTimeout(() => document.addEventListener("pointerdown", close, true), 0);
+  }
+
+  /** A small card for short messages that are not call requests. */
+  showNote(text, title) {
+    this._note?.remove();
+    const card = document.createElement("div");
+    card.id = "candid-note";
+    card.style.cssText = [
+      "position:fixed", "right:16px", "top:58px", "z-index:71", "width:252px",
+      "box-sizing:border-box", "border-radius:14px", "border:1px solid var(--border, rgba(255,255,255,.18))",
+      "background:var(--card, #14141c)", "color:var(--foreground, #e2e8f0)",
+      "box-shadow:0 12px 32px rgba(0,0,0,.42)", "padding:12px", "font:13px/1.4 system-ui, sans-serif",
+    ].join(";");
+    const head = document.createElement("div");
+    head.style.cssText = "font-weight:600;margin-bottom:6px";
+    head.textContent = title;
+    const body = document.createElement("div");
+    body.style.cssText = "color:var(--muted-foreground, #cbd5e1)";
+    body.textContent = text;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Close";
+    close.style.cssText =
+      "margin-top:9px;width:100%;padding:6px 8px;border-radius:8px;cursor:pointer;border:1px solid var(--border, rgba(255,255,255,.2));background:transparent;color:inherit;font:600 12px system-ui, sans-serif";
+    close.addEventListener("click", () => card.remove());
+    card.append(head, body, close);
+    document.body.appendChild(card);
+    this._note = card;
+    setTimeout(() => card.remove(), 12000);
   }
 
   /** The text model writes the outfit once; the image model is never asked to invent clothes. */

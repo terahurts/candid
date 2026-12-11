@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   refreshEvery: 0,
   useLastFrame: true,
   remember: true,
+  askToAccept: false,
   inputHeight: 0,
   personaBriefMode: "auto",
   personaBriefNote: "",

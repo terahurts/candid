@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
-import { DEFAULT_SETTINGS, PACKAGE_ID, normalizeWardrobe } from "./shared.js";
-import { briefBlock, directorPrompt, outfitGuessPrompt } from "./prompts.js";
+import { DEFAULT_SETTINGS, PACKAGE_ID, clean, normalizeWardrobe } from "./shared.js";
+import { briefBlock, consentPrompt, directorPrompt, outfitGuessPrompt } from "./prompts.js";
 
 const DOC_PREFIX = `${PACKAGE_ID}:`;
 const MAX_FRAME_BYTES = 12 * 1024 * 1024;
@@ -336,6 +336,38 @@ export async function activate(context) {
         return reply.send({ text });
       });
 
+      router.post("/consent/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const session = await getSession(chatId);
+        // If she is the one who asked for the call, the click IS the answer.
+        const asked = session.pendingCallRequest;
+        if (asked && Date.now() - Number(asked.at || 0) < 5 * 60_000) {
+          await saveSession(chatId, { ...session, pendingCallRequest: null });
+          return reply.send({ accept: true, note: "", skipped: true });
+        }
+        const { character, persona } = await chatPeople(chatId);
+        const who = character ? characterInfo(character).name : "the character";
+        const them = persona ? personaInfo(persona).name : "the user";
+        const recent = await recentMessages(chatId);
+        const connectionId =
+          session.conversationConnectionId || session.settings?.conversationConnectionId || null;
+        if (!connectionId) return reply.send({ accept: true, note: "", skipped: true });
+        try {
+          const model = await runtime.languageModels.resolveForRequest({ chatConnectionId: connectionId });
+          const completion = await model.chatComplete(consentPrompt(who, them, recent), {
+            temperature: 0.7,
+            maxTokens: 120,
+          });
+          const parsed = parseJsonish(String(completion.content || "")) || {};
+          const accept = parsed.accept !== false;
+          const note = clean(String(parsed.note || "")).slice(0, 160);
+          return reply.send({ accept, note, skipped: false });
+        } catch {
+          // Never block a call on the decision.
+          return reply.send({ accept: true, note: "", skipped: true });
+        }
+      });
+
       router.post("/active/:chatId", async (req, reply) => {
         const { chatId } = req.params;
         const session = await getSession(chatId);
@@ -569,5 +601,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.97" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.98" };
 }

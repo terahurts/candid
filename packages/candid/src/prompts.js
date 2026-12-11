@@ -208,6 +208,14 @@ export const outfitGuessPrompt = (who, description, recent) => [
   },
 ];
 
+export const consentPrompt = (who, personaName, recent) => [
+  {
+    role: "system",
+    content: `You are ${who}, in a casual private chat with ${personaName}. ${personaName} is trying to start a video call with you right now. Decide whether you pick up, in character, and answer with JSON only: {"accept": true, "note": "one short line you would say out loud"}. Decline when the chat's mood, your situation or the timing makes a video call feel wrong: you are busy, upset, in public, mid-argument. Accept when nothing in the conversation argues against it. The note is what you say as you answer or as you turn it down, under 15 words, no stage directions, no quotes.`,
+  },
+  { role: "user", content: `Recent messages:\n${recent || "(nothing yet)"}\n\n${personaName} is calling you on video now. Do you pick up? Reply with the JSON only.` },
+];
+
 export const briefBlock = (brief, characterName, personaName) => {
   if (!brief || !brief.character || !brief.persona) return "";
   const c = brief.character;
