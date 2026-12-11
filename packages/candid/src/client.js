@@ -561,7 +561,7 @@ class CandidElement extends HTMLElement {
 
   /** A live call gets the white play icon; anything else gets the green camera. */
   callIsLive() {
-    return !!(this.state?.session?.active && this.state?.frames?.character);
+    return !!(this._callLive && this.state?.frames?.character);
   }
 
   renderLauncherIcon() {
@@ -820,6 +820,7 @@ class CandidElement extends HTMLElement {
     // Opening the call IS the start of a call: the context must say so, or a
     // second call reads as a continuation of the one that already ended.
     this.state.session = { ...(this.state.session || {}), active: true };
+    this._callLive = true;
     this.renderLauncherIcon();
     void this.setCallActive(true);
     if (this._overlay) {
@@ -1235,6 +1236,7 @@ class CandidElement extends HTMLElement {
       if (!data.session?.setupDone) this.state.setupOpen = !this.state.frames.character;
       this.showSetup(this.state.setupOpen);
       this.setStatus(data.imageConnectionId ? "Ready." : "No image model set for this chat.");
+      this._callLive = !!data.session?.active;
       this.renderLauncherIcon();
     } catch (error) {
       this.setStatus("Load failed: " + error.message);
@@ -1500,6 +1502,7 @@ class CandidElement extends HTMLElement {
       this.showLauncher(true);
       this.setStatus("Call ended.");
       this.state.session = { ...(this.state.session || {}), active: false };
+      this._callLive = false;
       this.renderLauncherIcon();
       void this.setCallActive(false);
     });
