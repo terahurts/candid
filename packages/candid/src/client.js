@@ -1513,13 +1513,27 @@ class CandidElement extends HTMLElement {
       await this.saveSettings();
       this.setStatus("Settings saved.");
     });
-    $("hangup", this._overlay).addEventListener("click", () => {
+    $("hangup", this._overlay).addEventListener("click", async () => {
       this._overlay.style.display = "none";
       this.showLauncher(true);
       this.setStatus("Call ended.");
       this._callLive = false;
       this.renderLauncherIcon();
-      void this.setCallActive(false);
+      await this.setCallActive(false);
+      // The server drops the frame files; the view drops them too, so the next
+      // call starts from an empty camera and draws again.
+      this.state.frames = { character: null, persona: null };
+      this.state.setupOpen = true;
+      for (const id of ["char-img", "user-img"]) {
+        const img = $(id, this._overlay);
+        if (!img) continue;
+        img.removeAttribute("src");
+        img.classList.remove("ready");
+      }
+      $("char-empty", this._overlay).style.display = "";
+      $("user-empty", this._overlay).style.display = "";
+      $("frame-box", this._overlay)?.classList.remove("ready");
+      $("frame-handle", this._overlay)?.classList.remove("show");
     });
     $("size", this._overlay).addEventListener("change", () => {
       $("custom-size", this._overlay).style.display =

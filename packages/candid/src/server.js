@@ -395,8 +395,22 @@ export async function activate(context) {
         const { chatId } = req.params;
         const session = await getSession(chatId);
         const next = { ...session, active: req.body?.active !== false };
+        // Hanging up ends the call and forgets how it looked: a new call is a new
+        // scene, so old frames must not come back as if they were live.
+        if (!next.active) {
+          for (const side of ["character", "persona"]) {
+            const old = session.frames?.[side]?.filePath;
+            if (!old) continue;
+            try {
+              images.remove(old);
+            } catch {
+              /* already gone */
+            }
+          }
+          next.frames = { character: null, persona: null };
+        }
         await saveSession(chatId, next);
-        return reply.send({ active: next.active });
+        return reply.send({ active: next.active, frames: next.frames });
       });
 
       router.post("/brief/:chatId", async (req, reply) => {
@@ -624,5 +638,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.102" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.103" };
 }
