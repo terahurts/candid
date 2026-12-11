@@ -798,6 +798,9 @@ class CandidElement extends HTMLElement {
   async open() {
     this.showLauncher(false);
     this.hideCallBanner();
+    // Opening the call IS the start of a call: the context must say so, or a
+    // second call reads as a continuation of the one that already ended.
+    void this.setCallActive(true);
     if (this._overlay) {
       this._overlay.style.display = "block";
       this.resetIfEphemeral();
@@ -1227,6 +1230,8 @@ class CandidElement extends HTMLElement {
     $("close", this._overlay).addEventListener("click", () => {
       this._overlay.style.display = "none";
       this.showLauncher(true);
+      this.setStatus("Call closed.");
+      void this.setCallActive(false);
     });
     $("settings", this._overlay).addEventListener("click", () => {
       this.fillForm();
