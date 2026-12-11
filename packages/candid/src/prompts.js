@@ -107,13 +107,12 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
     const wideCamera =
       settings.herCamera === "laptop" ? "a laptop webcam across the room, pulled back" : "a phone propped across the room";
     return [
-      "Photorealistic still from a one-to-one video call, seen from further back.",
+      style,
       appearanceLine,
       `Wide full-body shot. ${info.name} is standing in the bedroom, her whole body from the top of her hair to her bare feet is inside the frame, bare feet on the floor visible at the bottom with clear space below them, head at the top with clear space above it. She is small in the frame, with the bed and room around her, ${wideCamera}.`,
       sceneLine(brief),
       outfitLine,
       guessLine,
-      style,
       "Natural and candid, a slight softness in the image, the background softly blurred.",
       contentRule,
       refLine,
@@ -123,14 +122,13 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
       .join(" ");
   }
   return [
-    "Photorealistic still from a one-to-one video call.",
+    style,
     appearanceLine,
     `${info.name} is in the shot, ${cameraPhrase(settings.herCamera)}.`,
     framingPhrase(settings.framing, settings.customFraming, settings.herCamera),
     sceneLine(brief),
     outfitLine,
     guessLine,
-    style,
     "Natural and candid, a slight softness in the image, the background softly blurred.",
     contentRule,
     refLine,
@@ -144,11 +142,10 @@ export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, bri
   const look = personaLook(info, settings);
   const tidy = (value) => clean(value).replace(/[.\s]+$/, "");
   return [
-    "Photorealistic still from a one-to-one video call.",
+    styleSuffix(styleTags),
     `${info.name}: ${look}.`,
     outfit ? `Outfit: ${tidy(outfit)}.` : "",
     allowGuess && !outfit ? "Choose an outfit that fits the scene and the person's description." : "",
-    styleSuffix(styleTags),
     `${cameraPhrase(settings.yourCamera).charAt(0).toUpperCase()}${cameraPhrase(settings.yourCamera).slice(1)}.`,
     framingPhrase(settings.yourFraming, settings.customYourFraming, settings.yourCamera),
     sceneLine(brief),

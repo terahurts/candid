@@ -1592,13 +1592,24 @@ class CandidElement extends HTMLElement {
     this.renderCadence();
   }
 
+  /** Both frames draw at once, so one shared line has to name both of them. */
+  drawStatus(side, name) {
+    this._drawing = { ...(this._drawing || {}), [side]: name || null };
+    const names = Object.values(this._drawing).filter(Boolean);
+    if (names.length === 2) this.setStatus(`Drawing ${names[0]} and ${names[1]}...`);
+    else if (names.length === 1) this.setStatus(`Drawing ${names[0]}...`);
+  }
+
+  doneDrawing(side, text) {
+    this._drawing = { ...(this._drawing || {}), [side]: null };
+    if (!Object.values(this._drawing).filter(Boolean).length) this.setStatus(text);
+  }
+
   /** Frames refresh on replies, so the only honest countdown is replies remaining. */
   cadenceText() {
     const every = Number(this.state.settings?.refreshEvery) || 0;
     if (every <= 0) return "Manual refresh only";
-    const count = this.state.messages.filter((m) => m.role === "assistant").length;
-    const gap = count - (Number(this.state.lastAssistantCount) || 0);
-    const left = every - gap;
+    const left = every - this.cadenceGap();
     if (left <= 0) return "Next frame on her next reply";
     return `Next frame in ${left} repl${left === 1 ? "y" : "ies"}`;
   }
@@ -2407,12 +2418,28 @@ class CandidElement extends HTMLElement {
     }
   }
 
-  maybeCadence() {
+  /** Replies since the frame on screen was drawn. Survives reloads, unlike a session counter. */
+  cadenceGap() {
     const count = this.state.messages.filter((m) => m.role === "assistant").length;
-    if (count - this.state.lastAssistantCount >= this.state.settings.refreshEvery) {
-      this.state.lastAssistantCount = count;
+    const frames = this.state.frames || {};
+    const drawn = Math.max(
+      Number(frames.character?.messageCount) || 0,
+      Number(frames.persona?.messageCount) || 0,
+      Number(this.state.lastAssistantCount) || 0,
+    );
+    return Math.max(0, count - drawn);
+  }
+
+  maybeCadence() {
+    const every = Number(this.state.settings.refreshEvery) || 0;
+    if (every <= 0 || this._cadenceBusy) return this.renderCadence();
+    if (this.cadenceGap() >= every) {
+      this._cadenceBusy = true;
       this.renderCadence();
-      this.refresh("both");
+      void Promise.resolve(this.refresh("both")).finally(() => {
+        this._cadenceBusy = false;
+        this.renderCadence();
+      });
     }
     this.renderCadence();
   }
@@ -2471,11 +2498,12 @@ class CandidElement extends HTMLElement {
       const jobs = [];
       if (doChar) jobs.push(this.renderCharacter(brief));
       if (doUser) jobs.push(this.renderUser(brief));
-      if (jobs.length === 2) this.setStatus("Drawing both frames...");
       await Promise.all(jobs);
       this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
-      this.setStatus("Frame updated.");
+      this._drawing = { character: null, persona: null };
+      this.setStatus("Frames updated.");
     } catch (error) {
+      this._drawing = { character: null, persona: null };
       this.setStatus("Frame failed: " + error.message);
     } finally {
       this.state.busy = false;
@@ -2695,7 +2723,8 @@ class CandidElement extends HTMLElement {
       const messages = await api(`/api/chats/${encodeURIComponent(chatId)}/messages`);
       this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
       this.renderMessages();
-      this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
+      this.renderCadence();
+      void this.maybeCadence();
     } catch {
       /* the next open reloads anyway */
     }
@@ -2842,6 +2871,8 @@ class CandidElement extends HTMLElement {
     const s = this.state.settings;
     const outfit = resolveOutfit(info, s, "char");
     const size = sizeForCharacter(s);
+    // One reference, one picture: the chosen sheet or the avatar. The previous
+    // frame is only used when no card reference applies, so it cannot ride along.
     const refs = [];
     if (s.herRef !== "off") {
       let primary = null;
@@ -2849,17 +2880,18 @@ class CandidElement extends HTMLElement {
       if (s.herRef === "sheet" && sheet) primary = await this.dataUrl(sheet, 768);
       if (!primary) primary = await this.dataUrl(info.avatarPath, 768);
       if (primary) refs.push(primary);
+    } else if (s.useLastFrame && this.state.charSrc) {
+      refs.push(await this.shrink(this.state.charSrc, 640));
     }
-    if (s.useLastFrame && this.state.charSrc) refs.push(await this.shrink(this.state.charSrc, 640));
     const briefOutfit = brief?.character?.outfit || "";
     const finalOutfit = outfit.text || briefOutfit || (await this.chosenOutfit("character"));
     const overrides = s.promptOverrides || {};
     const prompt =
-      String(overrides.character || "").trim() ||
+      (this.state.settings.promptOverridesAt === this.promptSignature() ? String(overrides.character || "").trim() : "") ||
       characterPrompt(info, s, finalOutfit, outfit.item, outfit.allowGuess, this.styleTags(), brief?.character);
     const characterNegative =
-      String(overrides.characterNegative || "").trim() || contentSafeNegatives(negativeForCharacter(s));
-    this.setStatus("Drawing " + info.name + " with " + refs.length + " reference" + (refs.length === 1 ? "" : "s") + "...");
+      this.liveOverrideNegative("character") || contentSafeNegatives(negativeForCharacter(s));
+    this.drawStatus("character", info.name + (refs.length ? ` (${refs.length} reference)` : ""));
     const res = await api("/api/characters/avatar-generation", {
       method: "POST",
       body: JSON.stringify({
@@ -2876,11 +2908,20 @@ class CandidElement extends HTMLElement {
     const webp = await this.toWebp(res.image);
     const saved = await api(`/api/candid/frame/${encodeURIComponent(this.state.chatId)}`, {
       method: "POST",
-      body: JSON.stringify({ side: "character", base64: webp, width: size.width, height: size.height, prompt, brief }),
+      body: JSON.stringify({
+        side: "character",
+        base64: webp,
+        width: size.width,
+        height: size.height,
+        prompt,
+        brief,
+        messageCount: this.state.messages.filter((m) => m.role === "assistant").length,
+      }),
     });
     this.state.frames.character = saved.frame;
     this.state.charSrc = webp;
     this.setFrames();
+    this.doneDrawing("character", "Her frame updated.");
   }
 
   async renderUser(brief, instruction = "") {
@@ -2889,6 +2930,7 @@ class CandidElement extends HTMLElement {
     const s = this.state.settings;
     const outfit = resolveOutfit(info, s, "user");
     const size = sizeForPersona(s);
+    // One reference, one picture: the sheet or the avatar, never both.
     const refs = [];
     if (s.yourRef !== "off") {
       let primary = null;
@@ -2896,18 +2938,19 @@ class CandidElement extends HTMLElement {
       if (s.yourRef === "sheet" && sheet) primary = await this.dataUrl(sheet, 768);
       if (!primary) primary = await this.dataUrl(info.avatarPath, 768);
       if (primary) refs.push(primary);
+    } else if (s.useLastFrame && this.state.userSrc) {
+      refs.push(await this.shrink(this.state.userSrc, 512));
     }
-    if (s.useLastFrame && this.state.userSrc) refs.push(await this.shrink(this.state.userSrc, 512));
     const briefOutfit = brief?.persona?.outfit || "";
     const finalOutfit = outfit.text || briefOutfit || (await this.chosenOutfit("user"));
     const overrides = s.promptOverrides || {};
     const basePrompt =
-      String(overrides.persona || "").trim() ||
+      this.liveOverride("persona") ||
       personaPrompt(info, s, finalOutfit, outfit.allowGuess, this.styleTags(), brief?.persona);
     const personaNegative =
-      String(overrides.personaNegative || "").trim() || contentSafeNegatives(CandidElement.PERSONA_NEGATIVE);
+      this.liveOverrideNegative("persona") || contentSafeNegatives(CandidElement.PERSONA_NEGATIVE);
     const prompt = instruction ? `${basePrompt} Right now: ${instruction}.` : basePrompt;
-    this.setStatus("Drawing " + info.name + " with " + refs.length + " reference" + (refs.length === 1 ? "" : "s") + "...");
+    this.drawStatus("persona", info.name + (refs.length ? ` (${refs.length} reference)` : ""));
     const res = await api("/api/characters/avatar-generation", {
       method: "POST",
       body: JSON.stringify({
@@ -2924,11 +2967,70 @@ class CandidElement extends HTMLElement {
     const webp = await this.toWebp(res.image);
     const saved = await api(`/api/candid/frame/${encodeURIComponent(this.state.chatId)}`, {
       method: "POST",
-      body: JSON.stringify({ side: "persona", base64: webp, width: size.width, height: size.height, prompt, brief, signature: this.personaSettingsSignature() + " refs:" + refs.length, messageCount: this.state.messages.length }),
+      body: JSON.stringify({
+
+        side: "persona",
+
+        base64: webp,
+
+        width: size.width,
+
+        height: size.height,
+
+        prompt,
+
+        brief,
+
+        signature: this.personaSettingsSignature() + " refs:" + refs.length,
+
+        messageCount: this.state.messages.filter((m) => m.role === "assistant").length,
+
+      }),
     });
     this.state.frames.persona = saved.frame;
     this.state.userSrc = webp;
     this.setFrames();
+    this.doneDrawing("persona", "Your frame updated.");
+  }
+
+  /** What a hand-edited prompt was written against. Change any of it and the edit is stale. */
+  promptSignature() {
+    const s = this.state.settings;
+    return JSON.stringify({
+      style: s.styleProfileId,
+      herCamera: s.herCamera,
+      framing: s.framing,
+      customFraming: normWords(s.customFraming),
+      yourCamera: s.yourCamera,
+      yourFraming: s.yourFraming,
+      customYourFraming: normWords(s.customYourFraming),
+      herAppearance: s.herAppearance,
+      yourAppearance: s.yourAppearance,
+      look: normWords(s.lookText),
+      lookMode: s.lookMode,
+      herOutfit: s.herOutfit,
+      yourOutfit: s.yourOutfit,
+    });
+  }
+
+  /** The override for a side, or "" when it is absent or was written against other settings. */
+  liveOverride(side) {
+    const s = this.state.settings;
+    const overrides = s.promptOverrides || {};
+    const text = String(overrides[side] || "").trim();
+    if (!text) return "";
+    // An override with no recorded signature predates the guard, so it cannot be trusted either.
+    if (s.promptOverridesAt !== this.promptSignature()) return "";
+    return text;
+  }
+
+  liveOverrideNegative(side) {
+    const s = this.state.settings;
+    const overrides = s.promptOverrides || {};
+    const text = String(overrides[side + "Negative"] || "").trim();
+    if (!text) return "";
+    if (s.promptOverridesAt !== this.promptSignature()) return "";
+    return text;
   }
 
   savePromptOverrides(draw) {
@@ -2938,6 +3040,7 @@ class CandidElement extends HTMLElement {
       persona: $("prompt-user", this._overlay).value.trim(),
       personaNegative: $("prompt-user-neg", this._overlay).value.trim(),
     };
+    this.state.settings.promptOverridesAt = this.promptSignature();
     $("preview-panel", this._overlay).classList.remove("show");
     this.setStatus(draw ? "Redrawing with your prompt..." : "Prompt saved for this chat.");
     void this.saveSettings().then(() => {
