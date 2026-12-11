@@ -561,7 +561,7 @@ class CandidElement extends HTMLElement {
 
   /** A live call gets the white play icon; anything else gets the green camera. */
   callIsLive() {
-    return !!(this._callLive && this.state?.frames?.character);
+    return !!this._callLive;
   }
 
   renderLauncherIcon() {
@@ -2535,9 +2535,10 @@ class CandidElement extends HTMLElement {
   /** The text model writes the outfit once; the image model is never asked to invent clothes. */
   /** The prompt context says whether a call is live; hang up must clear the claim, not just the UI. */
   async setCallActive(active) {
-    if (!this.state?.chatId) return;
+    const chatId = this.state?.chatId || this._props?.chatId;
+    if (!chatId) return;
     try {
-      await api(`/api/candid/active/${encodeURIComponent(this.state.chatId)}`, {
+      await api(`/api/candid/active/${encodeURIComponent(chatId)}`, {
         method: "POST",
         body: JSON.stringify({ active: !!active }),
       });
