@@ -153,16 +153,25 @@ export async function activate(context) {
   }
 
   function personaInfo(row) {
-    const name = row?.name || "You";
+    // Capability API rows put the whole card under `data`, exactly as characters do,
+    // so reading the flat fields silently yields an empty "You".
+    const data = typeof row?.data === "string" ? JSON.parse(row.data) : row?.data || {};
+    const name = String(data.name || row?.name || "You").trim();
+    const strip = (value) => {
+      const cleaned = String(value || "").replace(/\s+/g, " ").trim();
+      if (!cleaned) return "";
+      const prefix = name.toLowerCase() + ":";
+      return cleaned.toLowerCase().startsWith(prefix) ? cleaned.slice(name.length + 1).trim() : cleaned;
+    };
     return {
       id: row?.id || null,
       name,
-      baseAppearance: String(row?.appearance || row?.description || "").replace(/\s+/g, " ").trim(),
-      overrideAppearance: String(row?.imageAppearance || "").replace(/\s+/g, " ").trim(),
-      overrideEnabled: row?.imageAppearanceEnabled === true,
-      avatarPath: row?.avatarPath || null,
-      sheetImageId: typeof row?.characterSheetImageId === "string" ? row.characterSheetImageId : null,
-      wardrobe: normalizeWardrobe(row?.wardrobe),
+      baseAppearance: strip(data.appearance || data.description || ""),
+      overrideAppearance: strip(data.imageAppearance),
+      overrideEnabled: data.imageAppearanceEnabled === true,
+      avatarPath: row?.avatarPath || data.avatarPath || null,
+      sheetImageId: typeof data.characterSheetImageId === "string" ? data.characterSheetImageId : null,
+      wardrobe: normalizeWardrobe(data.wardrobe),
     };
   }
 
@@ -638,5 +647,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.105" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.106" };
 }
