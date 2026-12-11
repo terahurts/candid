@@ -2951,7 +2951,16 @@ class CandidElement extends HTMLElement {
     let fallbackDefault = "";
     try {
       const ui = await api("/api/app-settings/ui");
-      const stored = ui?.imageStyleProfiles;
+      // The route hands back the stored blob as a JSON string under `value`.
+      let parsed = ui?.value ?? ui ?? {};
+      if (typeof parsed === "string") {
+        try {
+          parsed = JSON.parse(parsed);
+        } catch {
+          parsed = {};
+        }
+      }
+      const stored = parsed?.imageStyleProfiles;
       if (stored && Array.isArray(stored.profiles) && stored.profiles.length) {
         profiles = stored.profiles.map((p) => ({
           id: String(p.id || ""),
