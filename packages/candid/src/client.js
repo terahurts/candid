@@ -1252,6 +1252,7 @@ class CandidElement extends HTMLElement {
       void this.checkFrameRequest();
       if (!data.session?.setupDone) this.state.setupOpen = !this.state.frames.character;
       this.showSetup(this.state.setupOpen);
+      this.showTrackedState(this.state.session?.brief);
       this.setStatus(data.imageConnectionId ? "Ready." : "No image model set for this chat.");
       this._callLive = !!data.session?.active;
       this.renderLauncherIcon();
@@ -1651,6 +1652,7 @@ class CandidElement extends HTMLElement {
     $("last-frame", this._overlay).checked = s.useLastFrame !== false;
     $("remember", this._overlay).checked = s.remember !== false;
     $("ask-accept", this._overlay).checked = !!s.askToAccept;
+    this.showTrackedState(this.state.session?.brief);
     $("custom-width", this._overlay).value = String(s.customWidth || 768);
     $("custom-height", this._overlay).value = String(s.customHeight || 1024);
     $("custom-size", this._overlay).style.display = s.size === "custom" ? "flex" : "none";
@@ -3057,10 +3059,16 @@ class CandidElement extends HTMLElement {
   async pushTrackedState(side) {
     const chatId = this.state?.chatId || this._props?.chatId;
     if (!chatId) return;
-    const body =
+    const brief = side === "character" ? this.state.session?.brief?.character : this.state.session?.brief?.persona;
+    const box = (id) => $(id, this._overlay)?.value ?? "";
+    const wants =
       side === "character"
-        ? { side: "character", outfit: $("initial-outfit", this._overlay)?.value || "", location: $("initial-location", this._overlay)?.value || "" }
-        : { side: "user", outfit: $("your-outfit-text", this._overlay)?.value || "", location: $("your-location", this._overlay)?.value || "" };
+        ? { outfit: box("initial-outfit"), location: box("initial-location") }
+        : { outfit: box("your-outfit-text"), location: box("your-location") };
+    const body = { side };
+    if (wants.outfit !== String(brief?.outfit || "")) body.outfit = wants.outfit;
+    if (wants.location !== String(brief?.room || "")) body.location = wants.location;
+    if (body.outfit === undefined && body.location === undefined) return;
     try {
       const res = await api(`/api/candid/state/${encodeURIComponent(chatId)}`, { method: "POST", body: JSON.stringify(body) });
       if (res?.brief) this.state.session = { ...(this.state.session || {}), brief: res.brief };
