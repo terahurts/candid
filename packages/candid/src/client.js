@@ -890,6 +890,11 @@ class CandidElement extends HTMLElement {
         #candid-overlay .rail-row button:hover { background: rgba(255,255,255,.12); }
         #candid-overlay .foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: linear-gradient(to top, rgba(0,0,0,.85), transparent); font-size: 12px; }
         #candid-overlay #rails-toggle { display: none; }
+        #candid-overlay .wardrobe-panel { position: absolute; left: 10px; bottom: 52px; z-index: 7; width: 236px; display: none; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: rgba(12,12,18,.94); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(6px); font-size: 11px; color: #cbd5e1; }
+        #candid-overlay .wardrobe-panel.show { display: flex; }
+        #candid-overlay .wardrobe-panel label { display: block; }
+        #candid-overlay .wardrobe-panel span { display: block; margin-bottom: 3px; color: #94a3b8; }
+        #candid-overlay .wardrobe-panel input { width: 100%; box-sizing: border-box; height: 26px; padding: 0 7px; border-radius: 7px; border: 1px solid rgba(255,255,255,.18); background: #14141c; color: #fff; font: 11px/1.2 system-ui, sans-serif; }
         #candid-overlay .foot button, #candid-overlay .foot select { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.8); color: #fff; }
         #candid-overlay .split { flex: 0 0 9px; position: relative; cursor: col-resize; touch-action: none; z-index: 6; display: none; }
         #candid-overlay .split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: rgba(255,255,255,.07); }
@@ -1066,10 +1071,17 @@ class CandidElement extends HTMLElement {
               <div class="rail-row"><button id="refresh-user" title="Refresh your frame">You</button><button id="prompt-user-open" title="Edit your image prompt">Prompt</button></div>
             </div>
           </div>
+          <div class="wardrobe-panel" id="wardrobe-panel">
+            <label><span>Her location</span><input id="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" /></label>
+            <label><span>Her outfit</span><input id="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
+            <label><span>Your location</span><input id="your-location" maxlength="200" placeholder="e.g. a dark study with the monitor glowing" /></label>
+            <label><span>Your outfit</span><input id="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
+          </div>
           <div class="foot">
             <button id="refresh">Refresh both</button>
             <button id="refresh-cancel" title="Cancel the current refresh" style="display:none">Cancel</button>
             <button id="rails-toggle" title="Show the camera and framing controls">Cameras</button>
+            <button id="wardrobe-toggle" title="Show the tracked outfits and rooms">Wardrobe</button>
             <span class="sub" id="cadence"></span>
             <span id="status">Ready.</span>
           </div>
@@ -1104,12 +1116,6 @@ class CandidElement extends HTMLElement {
               <label class="field">Appearance
                 <select id="her-appearance"><option value="auto">Auto (override, else appearance)</option><option value="override">Override</option><option value="base">Appearance</option><option value="off">Off</option></select>
               </label>
-              <label class="field">Her location
-                <input id="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" />
-              </label>
-              <label class="field">Her outfit
-                <input id="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" />
-              </label>
               <label class="field">Chat panel
                 <select id="chat-side"><option value="right">Right</option><option value="left">Left</option></select>
               </label>
@@ -1121,12 +1127,6 @@ class CandidElement extends HTMLElement {
               </label>
               <label class="field">Appearance
                 <select id="your-appearance"><option value="auto">Auto (override, else appearance)</option><option value="override">Override</option><option value="base">Appearance</option><option value="off">Off</option></select>
-              </label>
-              <label class="field">Your location
-                <input id="your-location" maxlength="200" placeholder="e.g. a dark study with the monitor glowing" />
-              </label>
-              <label class="field">Your outfit
-                <input id="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" />
               </label>
               <label class="field">Extra details
                 <textarea id="look" maxlength="1200" placeholder="Optional extras: glasses, a cast, dyed hair."></textarea>
@@ -1466,6 +1466,9 @@ class CandidElement extends HTMLElement {
     $("prompt-user-open", this._overlay).addEventListener("click", async () => {
       await this.preview();
       $("prompt-user", this._overlay)?.focus();
+    });
+    $("wardrobe-toggle", this._overlay).addEventListener("click", () => {
+      $("wardrobe-panel", this._overlay).classList.toggle("show");
     });
     $("rails-toggle", this._overlay).addEventListener("click", () => {
       this._overlay.querySelector(".rails")?.classList.toggle("show");
