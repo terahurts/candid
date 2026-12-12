@@ -1104,14 +1104,11 @@ class CandidElement extends HTMLElement {
               <label class="field">Appearance
                 <select id="her-appearance"><option value="auto">Auto (override, else appearance)</option><option value="override">Override</option><option value="base">Appearance</option><option value="off">Off</option></select>
               </label>
-              <label class="field">Her outfit
-                <select id="her-outfit"></select>
-              </label>
-              <label class="field">Starting location
+              <label class="field">Her location
                 <input id="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" />
               </label>
-              <label class="field">Starting outfit
-                <input id="initial-outfit" maxlength="300" placeholder="e.g. a white vest and black shorts" />
+              <label class="field">Her outfit
+                <input id="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" />
               </label>
               <label class="field">Chat panel
                 <select id="chat-side"><option value="right">Right</option><option value="left">Left</option></select>
@@ -1125,13 +1122,16 @@ class CandidElement extends HTMLElement {
               <label class="field">Appearance
                 <select id="your-appearance"><option value="auto">Auto (override, else appearance)</option><option value="override">Override</option><option value="base">Appearance</option><option value="off">Off</option></select>
               </label>
+              <label class="field">Your location
+                <input id="your-location" maxlength="200" placeholder="e.g. a dark study with the monitor glowing" />
+              </label>
               <label class="field">Your outfit
-                <select id="your-outfit"></select>
+                <input id="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" />
               </label>
-              <label class="field">Your look
-                <textarea id="look" maxlength="1200" placeholder="Optional extras or a custom outfit."></textarea>
+              <label class="field">Extra details
+                <textarea id="look" maxlength="1200" placeholder="Optional extras: glasses, a cast, dyed hair."></textarea>
               </label>
-              <p class="hint">Clothing words here override the wardrobe outfit; other text adds detail.</p>
+              <p class="hint">Extra details are added to your appearance. Clothing is tracked separately, above.</p>
               <label class="check"><input type="checkbox" id="last-frame" checked /> Use previous frames as references</label>
             </section>
             <section class="col">
@@ -1426,6 +1426,9 @@ class CandidElement extends HTMLElement {
       if (value !== "custom") this.refresh("char");
     });
     let framingTimer = null;
+    for (const [id, side] of [["initial-outfit", "character"], ["initial-location", "character"], ["your-outfit-text", "user"], ["your-location", "user"]]) {
+      $(id, this._overlay).addEventListener("change", () => void this.pushTrackedState(side));
+    }
     $("custom-framing", this._overlay).addEventListener("input", () => {
       clearTimeout(framingTimer);
       framingTimer = setTimeout(async () => {
@@ -1638,6 +1641,8 @@ class CandidElement extends HTMLElement {
     $("look", this._overlay).value = s.lookText || "";
     $("initial-location", this._overlay).value = s.initialLocation || "";
     $("initial-outfit", this._overlay).value = s.initialOutfit || "";
+    $("your-location", this._overlay).value = s.yourLocation || "";
+    $("your-outfit-text", this._overlay).value = s.yourOutfitText || "";
     $("size", this._overlay).value = s.size;
     $("refresh-every", this._overlay).value = String(s.refreshEvery || 0);
     $("style-profile", this._overlay).value = s.styleProfileId || "photorealistic";
@@ -1670,8 +1675,6 @@ class CandidElement extends HTMLElement {
       select.value = selected || "auto";
       if (!select.value) select.value = "auto";
     };
-    fill($("her-outfit", this._overlay), this.state.context?.wardrobe?.character?.items || [], this.state.settings.herOutfit);
-    fill($("your-outfit", this._overlay), this.state.context?.wardrobe?.persona?.items || [], this.state.settings.yourOutfit);
   }
 
   async setAgentEnabled(enabled) {
@@ -1711,13 +1714,15 @@ class CandidElement extends HTMLElement {
       yourRef: $("your-ref", this._overlay).value,
       herAppearance: $("her-appearance", this._overlay).value,
       yourAppearance: $("your-appearance", this._overlay).value,
-      herOutfit: $("her-outfit", this._overlay).value,
-      yourOutfit: $("your-outfit", this._overlay).value,
+      herOutfit: "auto",
+      yourOutfit: "auto",
       framing: $("framing", this._overlay).value,
       customFraming: $("custom-framing", this._overlay).value.trim(),
       lookText: $("look", this._overlay).value.trim(),
       initialLocation: $("initial-location", this._overlay).value.trim(),
       initialOutfit: $("initial-outfit", this._overlay).value.trim(),
+      yourLocation: $("your-location", this._overlay).value.trim(),
+      yourOutfitText: $("your-outfit-text", this._overlay).value.trim(),
       size: $("size", this._overlay).value,
       refreshEvery: Math.min(
         50,
@@ -2489,6 +2494,7 @@ class CandidElement extends HTMLElement {
         });
         brief = briefRes.brief;
         this.state.session.brief = brief;
+        this.showTrackedState(brief);
       } catch {
         /* the image prompt still works without a director brief */
       }
@@ -2941,6 +2947,7 @@ class CandidElement extends HTMLElement {
     } else if (s.useLastFrame && this.state.userSrc) {
       refs.push(await this.shrink(this.state.userSrc, 512));
     }
+    this.showTrackedState(brief);
     const briefOutfit = brief?.persona?.outfit || "";
     const finalOutfit = outfit.text || briefOutfit || (await this.chosenOutfit("user"));
     const overrides = s.promptOverrides || {};
@@ -3031,6 +3038,35 @@ class CandidElement extends HTMLElement {
     if (!text) return "";
     if (s.promptOverridesAt !== this.promptSignature()) return "";
     return text;
+  }
+
+  /** The brief is the wardrobe state; the settings boxes are its visible copy. */
+  showTrackedState(brief) {
+    if (!brief || !this._overlay) return;
+    const set = (id, value) => {
+      const el = $(id, this._overlay);
+      if (el && value && !el.matches(":focus")) el.value = value;
+    };
+    set("initial-location", brief.character?.room || "");
+    set("initial-outfit", brief.character?.outfit || "");
+    set("your-location", brief.persona?.room || "");
+    set("your-outfit-text", brief.persona?.outfit || "");
+  }
+
+  /** A hand edit is the new state, not a pin: the tracker carries on from it. */
+  async pushTrackedState(side) {
+    const chatId = this.state?.chatId || this._props?.chatId;
+    if (!chatId) return;
+    const body =
+      side === "character"
+        ? { side: "character", outfit: $("initial-outfit", this._overlay)?.value || "", location: $("initial-location", this._overlay)?.value || "" }
+        : { side: "user", outfit: $("your-outfit-text", this._overlay)?.value || "", location: $("your-location", this._overlay)?.value || "" };
+    try {
+      const res = await api(`/api/candid/state/${encodeURIComponent(chatId)}`, { method: "POST", body: JSON.stringify(body) });
+      if (res?.brief) this.state.session = { ...(this.state.session || {}), brief: res.brief };
+    } catch {
+      /* the next brief rewrite picks the settings up anyway */
+    }
   }
 
   savePromptOverrides(draw) {

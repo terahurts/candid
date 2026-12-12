@@ -346,6 +346,20 @@ export async function activate(context) {
       });
 
       // One short turn that reads her actual reply and says whether she agreed.
+      // The settings boxes are the visible state: editing one writes it into the brief
+      // so the next frame and the tracker both start from the correction.
+      router.post("/state/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const side = req.body?.side === "user" ? "persona" : "character";
+        const session = await getSession(chatId);
+        if (!session.brief) return reply.send({ brief: null });
+        const next = { ...session.brief, [side]: { ...(session.brief[side] || {}) } };
+        if (typeof req.body?.outfit === "string") next[side].outfit = req.body.outfit.trim();
+        if (typeof req.body?.location === "string") next[side].room = req.body.location.trim();
+        await saveSession(chatId, { ...session, brief: next, briefReuseKey: null });
+        return reply.send({ brief: next });
+      });
+
       router.post("/decide/:chatId", async (req, reply) => {
         const { chatId } = req.params;
         const answer = clean(String(req.body?.answer || ""));
@@ -444,6 +458,8 @@ export async function activate(context) {
           yourCamera: settings.yourCamera || "",
           herOutfit: settings.herOutfit || "",
           yourOutfit: settings.yourOutfit || "",
+          yourLocation: settings.yourLocation || "",
+          yourOutfitText: settings.yourOutfitText || "",
           lookText: settings.lookText || "",
           lookMode: settings.lookMode || "",
           herAppearance: settings.herAppearance || "",
@@ -456,8 +472,17 @@ export async function activate(context) {
         }
         const characterWardrobe = await wardrobeFor(characterId, chatId);
         const personaWardrobe = await wardrobeFor(personaId, chatId);
-        const characterOutfit = characterWardrobe.items.find((item) => item.id === settings.herOutfit)?.text || "";
-        const personaOutfit = personaWardrobe.items.find((item) => item.id === settings.yourOutfit)?.text || "";
+        // Candid's own picker is gone: the seed is what the chat itself has active,
+        // and the boxes (settings) win once the user edits them.
+        const activeItem = (wardrobe) =>
+          wardrobe.items.find((item) => item.id === wardrobe.active)?.text ||
+          wardrobe.items.find((item) => item.id === settings.herOutfit)?.text ||
+          "";
+        const characterOutfit = String(settings.initialOutfit || "").trim() || activeItem(characterWardrobe);
+        const personaOutfit =
+          String(settings.yourOutfitText || "").trim() ||
+          personaWardrobe.items.find((item) => item.id === settings.yourOutfit)?.text ||
+          "";
         const brief = await directorBrief(
           chatId,
           settings,
@@ -470,8 +495,11 @@ export async function activate(context) {
         if (!brief) return reply.status(502).send({ error: "The director could not produce a brief" });
         if (firstScene) {
           brief.character = { ...(brief.character || {}) };
+          brief.persona = { ...(brief.persona || {}) };
           if (initialLocation) brief.character.room = initialLocation;
           if (initialOutfit) brief.character.outfit = initialOutfit;
+          if (String(settings.yourLocation || "").trim()) brief.persona.room = String(settings.yourLocation).trim();
+          if (personaOutfit) brief.persona.outfit = personaOutfit;
         }
         await saveSession(chatId, {
           ...session,
@@ -647,5 +675,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.109" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.110" };
 }

@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS = {
   yourOutfit: "auto",
   initialLocation: "",
   initialOutfit: "",
+  yourLocation: "",
+  yourOutfitText: "",
   lookMode: "add",
   lookText: "",
   styleProfileId: "photorealistic",
