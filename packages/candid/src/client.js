@@ -1072,10 +1072,10 @@ class CandidElement extends HTMLElement {
             </div>
           </div>
           <div class="wardrobe-panel" id="wardrobe-panel">
-            <label><span>Her location</span><input id="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" /></label>
-            <label><span>Her outfit</span><input id="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
-            <label><span>Your location</span><input id="your-location" maxlength="200" placeholder="e.g. a dark study with the monitor glowing" /></label>
-            <label><span>Your outfit</span><input id="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
+            <label><span>Her location</span><input data-state="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" /></label>
+            <label><span>Her outfit</span><input data-state="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
+            <label><span>Your location</span><input data-state="your-location" maxlength="200" placeholder="e.g. a dark study with the monitor glowing" /></label>
+            <label><span>Your outfit</span><input data-state="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
           </div>
           <div class="foot">
             <button id="refresh">Refresh both</button>
@@ -1116,6 +1116,12 @@ class CandidElement extends HTMLElement {
               <label class="field">Appearance
                 <select id="her-appearance"><option value="auto">Auto (override, else appearance)</option><option value="override">Override</option><option value="base">Appearance</option><option value="off">Off</option></select>
               </label>
+              <label class="field">Her location
+                <input id="initial-location" data-state="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" />
+              </label>
+              <label class="field">Her outfit
+                <input id="initial-outfit" data-state="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" />
+              </label>
               <label class="field">Chat panel
                 <select id="chat-side"><option value="right">Right</option><option value="left">Left</option></select>
               </label>
@@ -1127,6 +1133,12 @@ class CandidElement extends HTMLElement {
               </label>
               <label class="field">Appearance
                 <select id="your-appearance"><option value="auto">Auto (override, else appearance)</option><option value="override">Override</option><option value="base">Appearance</option><option value="off">Off</option></select>
+              </label>
+              <label class="field">Your location
+                <input id="your-location" data-state="your-location" maxlength="200" placeholder="e.g. a dark study with the monitor glowing" />
+              </label>
+              <label class="field">Your outfit
+                <input id="your-outfit-text" data-state="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" />
               </label>
               <label class="field">Extra details
                 <textarea id="look" maxlength="1200" placeholder="Optional extras: glasses, a cast, dyed hair."></textarea>
@@ -1427,8 +1439,15 @@ class CandidElement extends HTMLElement {
       if (value !== "custom") this.refresh("char");
     });
     let framingTimer = null;
-    for (const [id, side] of [["initial-outfit", "character"], ["initial-location", "character"], ["your-outfit-text", "user"], ["your-location", "user"]]) {
-      $(id, this._overlay).addEventListener("change", () => void this.pushTrackedState(side));
+    for (const el of this._overlay.querySelectorAll("[data-state]")) {
+      const key = el.dataset.state;
+      const side = key.startsWith("your-") ? "user" : "character";
+      el.addEventListener("change", () => {
+        for (const twin of this._overlay.querySelectorAll(`[data-state="${key}"]`)) {
+          if (twin !== el) twin.value = el.value;
+        }
+        void this.pushTrackedState(side);
+      });
     }
     $("custom-framing", this._overlay).addEventListener("input", () => {
       clearTimeout(framingTimer);
@@ -3048,9 +3067,11 @@ class CandidElement extends HTMLElement {
   /** The brief is the wardrobe state; the settings boxes are its visible copy. */
   showTrackedState(brief) {
     if (!brief || !this._overlay) return;
-    const set = (id, value) => {
-      const el = $(id, this._overlay);
-      if (el && value && !el.matches(":focus")) el.value = value;
+    const set = (key, value) => {
+      if (!value) return;
+      for (const el of this._overlay.querySelectorAll(`[data-state="${key}"]`)) {
+        if (!el.matches(":focus")) el.value = value;
+      }
     };
     set("initial-location", brief.character?.room || "");
     set("initial-outfit", brief.character?.outfit || "");
@@ -3063,7 +3084,7 @@ class CandidElement extends HTMLElement {
     const chatId = this.state?.chatId || this._props?.chatId;
     if (!chatId) return;
     const brief = side === "character" ? this.state.session?.brief?.character : this.state.session?.brief?.persona;
-    const box = (id) => $(id, this._overlay)?.value ?? "";
+    const box = (key) => this._overlay.querySelector(`[data-state="${key}"]`)?.value ?? "";
     const wants =
       side === "character"
         ? { outfit: box("initial-outfit"), location: box("initial-location") }

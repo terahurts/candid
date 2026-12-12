@@ -7,7 +7,7 @@ import { createDeterministicZip } from "../../scripts/deterministic-zip.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const engineRoot = resolve(process.env.MARINARA_ENGINE_ROOT || "C:/Users/terah/Marinara-Engine");
-const version = "0.1.112";
+const version = "0.1.113";
 const catalogPort = Number(process.env.CANDID_CATALOG_PORT || 8787);
 const catalogOrigin = process.env.CANDID_CATALOG_ORIGIN || `http://127.0.0.1:${catalogPort}`;
 const artifactDir = resolve(process.env.CANDID_ARTIFACT_DIR || join(here, "artifacts"));
