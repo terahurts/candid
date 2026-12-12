@@ -72,6 +72,14 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 - [x] Peek prompt in Candid's chat pane (0.1.65): a Peek button in the chat head reads `POST /api/generate/dryRun` with `returnPrompt`, shows every assembled message with its role, names the injected parts with their depth, highlights those ranges in the text, and names the model. Read-only, no side effects.
   - The test chat injects no labelled depth parts today (no authors note, no lorebook at depth), so the highlight path is verified with a synthetic part rather than live data.
 
+## Wardrobe state
+
+- [x] One source of truth (0.1.110): Candid's Her/Your outfit pickers are gone. The brief is the wardrobe state for both sides, seeded at the first call from the chat's own active wardrobe outfit, and the settings boxes show it.
+- [x] Settings carry the state fields: Her location, Her outfit, Your location, Your outfit, plus "Extra details" (the old Your look, still added to the persona's appearance).
+- [x] Tracking rides on the existing director brief rather than a second model call: the prompt now says the room and outfit fields are the current state, carried over unless the messages describe a change, and applied as a minimal edit when they do.
+- [x] A hand edit in a state box becomes the new state (POST /candid/state), not a pin: the tracker continues from it, and only the fields that actually changed are sent, so an untouched box cannot blank the state (0.1.111).
+- [ ] Watch this in use: the mentally cheap case ("she takes the jacket off") depends on the director editing one field, so drift is possible. The boxes are the correction path.
+
 ## Call settings
 
 - [x] Phone cameras split into propped upright and propped sideways for both sides (0.1.75). A sideways phone renders landscape at 1280x720 like the laptop, an upright one stays portrait.
