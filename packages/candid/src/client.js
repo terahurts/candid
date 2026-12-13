@@ -847,6 +847,16 @@ class CandidElement extends HTMLElement {
       if (this._onViewport) this._onViewport();
       return;
     }
+    await this.buildOverlay();
+  }
+
+  /**
+   * Builds the overlay and loads the chat's session. Split out of open() because
+   * the launcher menu needs it on a cold start, where there is no state yet, and
+   * must not mark a call as started to get it.
+   */
+  async buildOverlay() {
+    if (this._overlay) return;
     const stale = document.getElementById("candid-overlay");
     if (stale) stale.remove();
     this._overlay = document.createElement("div");
@@ -2797,15 +2807,20 @@ class CandidElement extends HTMLElement {
     };
     menu.appendChild(
       item("Ask her first", async () => {
+        // Cold start: nothing has been built yet, so there is no chatId, no
+        // session and no settings to toggle. Build first, quietly.
+        if (!this._overlay) await this.buildOverlay().catch(() => {});
+        if (!this.state) return;
         this.state.settings = { ...this.state.settings, askToAccept: !this.state.settings.askToAccept };
-        this.fillForm();
+        if (this._overlay) this.fillForm();
         await this.saveSettings();
         this.setStatus(this.state.settings.askToAccept ? "She decides whether to take the call." : "Calls connect straight away.");
       }, !!this.state?.settings?.askToAccept),
     );
     menu.appendChild(
-      item("Call settings", () => {
-        if (!this._overlay) return;
+      item("Call settings", async () => {
+        if (!this._overlay) await this.buildOverlay().catch(() => {});
+        if (!this._overlay || !this.state) return;
         this._overlay.style.display = "block";
         this.fillForm();
         this.showSetup(true);
