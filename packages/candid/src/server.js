@@ -512,10 +512,12 @@ export async function activate(context) {
           session.brief || null,
         ).catch(() => null);
         if (!brief) return reply.status(502).send({ error: "The director could not produce a brief" });
-        if (charPicked) {
+        // The chat's own wardrobe wins when it has an active item: the director
+        // treats the supplied outfit as a hint and drifts off it otherwise.
+        if (charPicked || (!seenChar && itemText(characterWardrobe))) {
           brief.character = { ...(brief.character || {}), outfit: itemText(characterWardrobe) };
         }
-        if (personaPicked) {
+        if (personaPicked || (!seenPersona && itemText(personaWardrobe))) {
           brief.persona = { ...(brief.persona || {}), outfit: itemText(personaWardrobe) };
         }
         if (firstScene) {
@@ -701,5 +703,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.121" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.122" };
 }
