@@ -1457,9 +1457,17 @@ class CandidElement extends HTMLElement {
     for (const el of this._overlay.querySelectorAll("[data-state]")) {
       const key = el.dataset.state;
       const side = key.startsWith("your-") ? "user" : "character";
+      // Typing marks the field as owned by the user; it stays that way until the
+      // edit has been stored, so a redraw in the meantime cannot overwrite it.
+      el.addEventListener("input", () => {
+        el.dataset.dirty = "1";
+      });
       el.addEventListener("change", () => {
         for (const twin of this._overlay.querySelectorAll(`[data-state="${key}"]`)) {
-          if (twin !== el) twin.value = el.value;
+          if (twin !== el) {
+            twin.value = el.value;
+            twin.dataset.dirty = "1";
+          }
         }
         void this.pushTrackedState(side);
       });
@@ -3088,10 +3096,13 @@ class CandidElement extends HTMLElement {
   /** The brief is the wardrobe state; the settings boxes are its visible copy. */
   showTrackedState(brief) {
     if (!brief || !this._overlay) return;
+    // A field being typed into is never overwritten: a draw that starts mid-edit
+    // used to repaint the box from the old brief and wipe what was being entered.
     const set = (key, value) => {
       if (!value) return;
       for (const el of this._overlay.querySelectorAll(`[data-state="${key}"]`)) {
-        if (!el.matches(":focus")) el.value = value;
+        if (el.matches(":focus") || el.dataset.dirty === "1") continue;
+        el.value = value;
       }
     };
     set("initial-location", brief.character?.room || "");
@@ -3117,6 +3128,7 @@ class CandidElement extends HTMLElement {
     try {
       const res = await api(`/api/candid/state/${encodeURIComponent(chatId)}`, { method: "POST", body: JSON.stringify(body) });
       if (res?.brief) this.state.session = { ...(this.state.session || {}), brief: res.brief };
+      for (const el of this._overlay.querySelectorAll("[data-state]")) delete el.dataset.dirty;
     } catch {
       /* the next brief rewrite picks the settings up anyway */
     }
