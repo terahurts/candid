@@ -115,14 +115,13 @@ export const resolveOutfit = (info, settings, side) => {
     if (dress === "dressed") return { text: look, item: null, allowGuess: false };
   }
   if (pick === "none") return { text: "", item: null, allowGuess: false };
-  if (pick !== "auto") {
+  if (pick !== "auto" && pick !== "") {
     const item = items.find((entry) => entry.id === pick);
     if (item) return { text: item.text, item, allowGuess: false };
   }
-  if (items.length) {
-    const item = items.find((entry) => entry.default) || items[0];
-    return { text: item.text, item, allowGuess: false };
-  }
+  // "auto" no longer means "first wardrobe item". The picker is gone and the
+  // chat's active outfit seeds the starting state instead, so anything else here
+  // would silently re-dress her in a stored wardrobe item over the tracked state.
   return { text: "", item: null, allowGuess: true };
 };
 
