@@ -81,6 +81,7 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 - [x] A hand edit in a state box becomes the new state (POST /candid/state), not a pin: the tracker continues from it, and only the fields that actually changed are sent, so an untouched box cannot blank the state (0.1.111).
 - [x] Removed the last route by which a stored wardrobe item could win (0.1.117): "auto" used to mean "the character's first wardrobe item", so removing the picker quietly re-dressed her in the card's classic outfit over the tracked state. Auto now yields no text and the brief decides.
 - [x] The prompt inspector reads the same source as the draw (0.1.118): it used to skip the brief and show the text model's guess, so it reported an outfit the picture was not using.
+- [x] Picking an outfit in the chat's own wardrobe now becomes the state (0.1.119-0.1.122). wardrobe.active is a record ({outfit:{id}, form:null}), not an id string, so the seed silently matched nothing; and the director treats a supplied outfit as a hint, so the active item is now written straight into the brief.
 - [ ] Watch this in use: the mentally cheap case ("she takes the jacket off") depends on the director editing one field, so drift is possible. The boxes are the correction path.
 
 ## Call settings
