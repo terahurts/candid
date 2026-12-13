@@ -1207,6 +1207,7 @@ class CandidElement extends HTMLElement {
         <p class="hint" id="prompt-meta"></p>
         <p class="hint">Edits are saved for this chat and used by the next draws. Reset goes back to the generated prompt.</p>
         <div class="preview-actions">
+          <button class="ghost" id="preview-clear">Clear all</button>
           <button class="ghost" id="preview-reset">Reset to generated</button>
           <button class="ghost" id="preview-close">Close</button>
           <button class="ghost" id="preview-save">Save only</button>
@@ -1535,6 +1536,7 @@ class CandidElement extends HTMLElement {
     $("preview-save", this._overlay).addEventListener("click", () => this.savePromptOverrides(false));
     $("preview-draw", this._overlay).addEventListener("click", () => this.savePromptOverrides(true));
     $("preview-reset", this._overlay).addEventListener("click", () => this.resetPromptOverrides());
+    $("preview-clear", this._overlay).addEventListener("click", () => this.clearPromptBoxes());
     $("preview-close", this._overlay).addEventListener("click", () => {
       $("preview-panel", this._overlay).classList.remove("show");
     });
@@ -3133,6 +3135,20 @@ class CandidElement extends HTMLElement {
     void this.saveSettings().then(() => {
       if (draw) this.refresh("both");
     });
+  }
+
+  /** Empty every box and drop the overrides in one click, ready for a fresh draw. */
+  clearPromptBoxes() {
+    for (const id of ["prompt-char", "prompt-char-neg", "prompt-user", "prompt-user-neg"]) {
+      const el = $(id, this._overlay);
+      if (el) el.value = "";
+    }
+    this.state.settings.promptOverrides = { character: "", characterNegative: "", persona: "", personaNegative: "" };
+    this.state.settings.promptOverridesAt = this.promptSignature();
+    const meta = $("prompt-meta", this._overlay);
+    if (meta) meta.textContent = "All boxes cleared. The next draw rebuilds both prompts from your settings and the scene.";
+    this.setStatus("Prompt boxes cleared.");
+    void this.saveSettings();
   }
 
   resetPromptOverrides() {
