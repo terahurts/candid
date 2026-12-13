@@ -397,9 +397,20 @@ export async function activate(context) {
         const personaWardrobe = await wardrobeFor(personaId, chatId);
         // Picking an outfit in the chat's own wardrobe is an instruction: when the
         // active item changes after Candid has seen this chat, it becomes the new state.
-        const itemText = (wardrobe) => wardrobe.items.find((item) => item.id === wardrobe.active)?.text || "";
-        const activeChar = characterWardrobe.active || "";
-        const activePersona = personaWardrobe.active || "";
+        // wardrobe.active is a record ({ outfit: {...}, form: null }), not an id,
+        // which is why comparing it straight to an item id never matched.
+        const activeOf = (wardrobe) => {
+          const active = wardrobe.active;
+          if (!active) return "";
+          if (typeof active === "string") return active;
+          return String(active.outfit?.id || active.form?.id || active.id || "");
+        };
+        const itemText = (wardrobe) => {
+          const id = activeOf(wardrobe);
+          return id ? wardrobe.items.find((item) => item.id === id)?.text || "" : "";
+        };
+        const activeChar = activeOf(characterWardrobe);
+        const activePersona = activeOf(personaWardrobe);
         const seenChar = session.settings?.wardrobeSeenId;
         const seenPersona = session.settings?.yourWardrobeSeenId;
         const charPicked = Boolean(itemText(characterWardrobe) && activeChar && seenChar && activeChar !== seenChar);
@@ -692,5 +703,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.119" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.120" };
 }
