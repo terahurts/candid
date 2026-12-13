@@ -393,6 +393,18 @@ export async function activate(context) {
         const { character, persona } = await chatPeople(chatId);
         const who = character ? characterInfo(character).name : "the character";
         const them = persona ? personaInfo(persona).name : "the user";
+        const characterWardrobe = await wardrobeFor(characterId, chatId);
+        const personaWardrobe = await wardrobeFor(personaId, chatId);
+        // Picking an outfit in the chat's own wardrobe is an instruction: when the
+        // active item changes after Candid has seen this chat, it becomes the new state.
+        const itemText = (wardrobe) => wardrobe.items.find((item) => item.id === wardrobe.active)?.text || "";
+        const activeChar = characterWardrobe.active || "";
+        const activePersona = personaWardrobe.active || "";
+        const seenChar = session.settings?.wardrobeSeenId;
+        const seenPersona = session.settings?.yourWardrobeSeenId;
+        const charPicked = Boolean(itemText(characterWardrobe) && activeChar && seenChar && activeChar !== seenChar);
+        const personaPicked = Boolean(itemText(personaWardrobe) && activePersona && seenPersona && activePersona !== seenPersona);
+
         const recent = await recentMessages(chatId);
         const chat = await runtime.persistence.getChat(chatId).catch(() => null);
         const connectionId =
@@ -460,6 +472,8 @@ export async function activate(context) {
           yourOutfit: settings.yourOutfit || "",
           yourLocation: settings.yourLocation || "",
           yourOutfitText: settings.yourOutfitText || "",
+          wardrobeSeenId: settings.wardrobeSeenId || "",
+          yourWardrobeSeenId: settings.yourWardrobeSeenId || "",
           lookText: settings.lookText || "",
           lookMode: settings.lookMode || "",
           herAppearance: settings.herAppearance || "",
@@ -470,19 +484,15 @@ export async function activate(context) {
         if (session.brief && session.briefReuseKey === reuseKey) {
           return reply.send({ brief: session.brief, cached: true });
         }
-        const characterWardrobe = await wardrobeFor(characterId, chatId);
-        const personaWardrobe = await wardrobeFor(personaId, chatId);
         // Candid's own picker is gone: the seed is what the chat itself has active,
-        // and the boxes (settings) win once the user edits them.
-        const activeItem = (wardrobe) =>
-          wardrobe.items.find((item) => item.id === wardrobe.active)?.text ||
-          wardrobe.items.find((item) => item.id === settings.herOutfit)?.text ||
-          "";
-        const characterOutfit = String(settings.initialOutfit || "").trim() || activeItem(characterWardrobe);
-        const personaOutfit =
-          String(settings.yourOutfitText || "").trim() ||
-          personaWardrobe.items.find((item) => item.id === settings.yourOutfit)?.text ||
-          "";
+        // and the boxes (settings) win once the user edits them. A fresh pick in the
+        // chat's wardrobe outranks the box, because it is the newer instruction.
+        const characterOutfit = charPicked
+          ? itemText(characterWardrobe)
+          : String(settings.initialOutfit || "").trim() || itemText(characterWardrobe);
+        const personaOutfit = personaPicked
+          ? itemText(personaWardrobe)
+          : String(settings.yourOutfitText || "").trim() || itemText(personaWardrobe);
         const brief = await directorBrief(
           chatId,
           settings,
@@ -493,6 +503,12 @@ export async function activate(context) {
           session.brief || null,
         ).catch(() => null);
         if (!brief) return reply.status(502).send({ error: "The director could not produce a brief" });
+        if (charPicked) {
+          brief.character = { ...(brief.character || {}), outfit: itemText(characterWardrobe) };
+        }
+        if (personaPicked) {
+          brief.persona = { ...(brief.persona || {}), outfit: itemText(personaWardrobe) };
+        }
         if (firstScene) {
           brief.character = { ...(brief.character || {}) };
           brief.persona = { ...(brief.persona || {}) };
@@ -503,6 +519,7 @@ export async function activate(context) {
         }
         await saveSession(chatId, {
           ...session,
+          settings: { ...settings, wardrobeSeenId: activeChar, yourWardrobeSeenId: activePersona },
           brief,
           briefReuseKey: reuseKey,
           characterName: character?.name || session.characterName,
@@ -675,5 +692,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.118" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.119" };
 }
