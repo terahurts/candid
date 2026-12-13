@@ -848,6 +848,8 @@ class CandidElement extends HTMLElement {
       return;
     }
     await this.buildOverlay();
+    this._overlay.style.display = "block";
+    if (!this.state.setupOpen) return;
   }
 
   /**
@@ -1234,6 +1236,8 @@ class CandidElement extends HTMLElement {
 
     this.bind();
     await this.load();
+    // A quiet build (launcher menu) must not put the call on screen; open() shows it.
+    this._overlay.style.display = "none";
   }
 
   async load() {
