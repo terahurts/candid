@@ -3229,9 +3229,12 @@ class CandidElement extends HTMLElement {
     const user = this.resolveSideInfo("user");
     const outfit = info ? resolveOutfit(info, this.state.settings, "char") : { text: "", item: null, allowGuess: true };
     const userOutfit = user ? resolveOutfit(user, this.state.settings, "user") : { text: "", item: null, allowGuess: true };
-    // The inspector shows what will be drawn: ask the text model for clothes rather than let the image model invent them.
-    const previewCharOutfit = outfit.text || (outfit.allowGuess && info ? await this.chosenOutfit("character") : "");
-    const previewUserOutfit = userOutfit.text || (userOutfit.allowGuess && user ? await this.chosenOutfit("user") : "");
+    // The inspector shows what will be drawn: the tracked state first, the text
+    // model's guess only when the brief has nothing, never a wardrobe item.
+    const previewCharOutfit =
+      outfit.text || this.state.session?.brief?.character?.outfit || (outfit.allowGuess && info ? await this.chosenOutfit("character") : "");
+    const previewUserOutfit =
+      userOutfit.text || this.state.session?.brief?.persona?.outfit || (userOutfit.allowGuess && user ? await this.chosenOutfit("user") : "");
     const size = sizeForCharacter(this.state.settings);
     const charText = info
       ? characterPrompt(info, this.state.settings, previewCharOutfit, outfit.item, outfit.allowGuess, this.styleTags(), this.state.session?.brief?.character || null)
