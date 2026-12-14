@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS = {
   yourOutfitText: "",
   herPoseText: "",
   yourPoseText: "",
+  herFreshPrompt: false,
+  yourFreshPrompt: false,
   lookMode: "add",
   lookText: "",
   styleProfileId: "photorealistic",

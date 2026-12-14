@@ -897,6 +897,8 @@ class CandidElement extends HTMLElement {
         #candid-overlay .rail-title { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #fb7185; }
         #candid-overlay .rail select, #candid-overlay .rail input { width: 100%; box-sizing: border-box; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,14,20,.9); color: #fff; font: 11px/1.2 system-ui, sans-serif; }
         #candid-overlay .rail .field { margin: 0; gap: 3px; font-size: 10px; }
+        #candid-overlay .rail .check { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #cbd5e1; cursor: pointer; }
+        #candid-overlay .rail .check input { width: 13px; height: 13px; accent-color: #38bdf8; cursor: pointer; }
         #candid-overlay .rail-row { display: flex; gap: 6px; }
         #candid-overlay .rail-row button { flex: 1; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,20,.9); color: #fff; font-size: 11px; cursor: pointer; }
         #candid-overlay .rail-row button:hover { background: rgba(255,255,255,.12); }
@@ -1073,6 +1075,7 @@ class CandidElement extends HTMLElement {
               <select id="her-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped-v">Phone, propped upright</option><option value="phone-propped-h">Phone, propped sideways</option><option value="phone-handheld">Phone, handheld</option></select>
               <select id="framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
               <label class="field" id="custom-wrap" style="display:none"><input id="custom-framing" maxlength="300" placeholder="e.g. below the waist" /></label>
+              <label class="check" title="Clear her prompt and build a new one before every draw"><input type="checkbox" id="her-fresh" /> New prompt each draw</label>
               <div class="rail-row"><button id="refresh-char" title="Refresh her frame">Her</button><button id="prompt-open" title="Edit her image prompt">Prompt</button></div>
             </div>
             <div class="rail" id="rail-you">
@@ -1080,6 +1083,7 @@ class CandidElement extends HTMLElement {
               <select id="your-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped-v">Phone, propped upright</option><option value="phone-propped-h">Phone, propped sideways</option><option value="phone-handheld">Phone, handheld</option></select>
               <select id="your-framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
               <label class="field" id="custom-your-wrap" style="display:none"><input id="custom-your-framing" maxlength="300" placeholder="e.g. face and shoulders" /></label>
+              <label class="check" title="Clear your prompt and build a new one before every draw"><input type="checkbox" id="your-fresh" /> New prompt each draw</label>
               <div class="rail-row"><button id="refresh-user" title="Refresh your frame">You</button><button id="prompt-user-open" title="Edit your image prompt">Prompt</button></div>
             </div>
           </div>
@@ -1462,6 +1466,13 @@ class CandidElement extends HTMLElement {
       if (value !== "custom") this.refresh("char");
     });
     let framingTimer = null;
+    for (const [id, key] of [["her-fresh", "herFreshPrompt"], ["your-fresh", "yourFreshPrompt"]]) {
+      $(id, this._overlay).addEventListener("change", () => {
+        this.state.settings = { ...this.state.settings, [key]: !!$(id, this._overlay).checked };
+        this.setStatus($(id, this._overlay).checked ? "A new prompt is built for every draw on that side." : "That side reuses its prompt.");
+        void this.saveSettings();
+      });
+    }
     for (const el of this._overlay.querySelectorAll("[data-state]")) {
       const key = el.dataset.state;
       const side = key.startsWith("your-") ? "user" : "character";
@@ -1709,6 +1720,8 @@ class CandidElement extends HTMLElement {
     $("initial-outfit", this._overlay).value = s.initialOutfit || "";
     $("your-location", this._overlay).value = s.yourLocation || "";
     $("your-outfit-text", this._overlay).value = s.yourOutfitText || "";
+    $("her-fresh", this._overlay).checked = !!s.herFreshPrompt;
+    $("your-fresh", this._overlay).checked = !!s.yourFreshPrompt;
     $("her-pose", this._overlay).value = s.herPoseText || "";
     $("your-pose", this._overlay).value = s.yourPoseText || "";
     $("size", this._overlay).value = s.size;
@@ -1792,6 +1805,8 @@ class CandidElement extends HTMLElement {
       initialOutfit: $("initial-outfit", this._overlay).value.trim(),
       yourLocation: $("your-location", this._overlay).value.trim(),
       yourOutfitText: $("your-outfit-text", this._overlay).value.trim(),
+      herFreshPrompt: !!$("her-fresh", this._overlay).checked,
+      yourFreshPrompt: !!$("your-fresh", this._overlay).checked,
       herPoseText: $("her-pose", this._overlay).value.trim(),
       yourPoseText: $("your-pose", this._overlay).value.trim(),
       size: $("size", this._overlay).value,
@@ -2970,11 +2985,20 @@ class CandidElement extends HTMLElement {
     const briefOutfit = brief?.character?.outfit || "";
     const finalOutfit = outfit.text || briefOutfit || (await this.chosenOutfit("character"));
     const overrides = s.promptOverrides || {};
+    const fresh = s.herFreshPrompt === true;
+    if (fresh && (overrides.character || overrides.characterNegative)) {
+      // Checked discards the stored prompt before the draw, exactly as "Clear all" would.
+      this.state.settings.promptOverrides = { ...overrides, character: "", characterNegative: "" };
+      void this.saveSettings();
+    }
+    const keptPrompt =
+      !fresh && this.state.settings.promptOverridesAt === this.promptSignature()
+        ? String(overrides.character || "").trim()
+        : "";
     const prompt =
-      (this.state.settings.promptOverridesAt === this.promptSignature() ? String(overrides.character || "").trim() : "") ||
-      characterPrompt(info, s, finalOutfit, outfit.item, outfit.allowGuess, this.styleTags(), brief?.character);
+      keptPrompt || characterPrompt(info, s, finalOutfit, outfit.item, outfit.allowGuess, this.styleTags(), brief?.character);
     const characterNegative =
-      this.liveOverrideNegative("character") || contentSafeNegatives(negativeForCharacter(s));
+      (fresh ? "" : this.liveOverrideNegative("character")) || contentSafeNegatives(negativeForCharacter(s));
     this.drawStatus("character", info.name + (refs.length ? ` (${refs.length} reference)` : ""));
     const res = await api("/api/characters/avatar-generation", {
       method: "POST",
@@ -3029,11 +3053,16 @@ class CandidElement extends HTMLElement {
     const briefOutfit = brief?.persona?.outfit || "";
     const finalOutfit = outfit.text || briefOutfit || (await this.chosenOutfit("user"));
     const overrides = s.promptOverrides || {};
+    const freshUser = s.yourFreshPrompt === true;
+    if (freshUser && (overrides.persona || overrides.personaNegative)) {
+      this.state.settings.promptOverrides = { ...overrides, persona: "", personaNegative: "" };
+      void this.saveSettings();
+    }
     const basePrompt =
-      this.liveOverride("persona") ||
+      (freshUser ? "" : this.liveOverride("persona")) ||
       personaPrompt(info, s, finalOutfit, outfit.allowGuess, this.styleTags(), brief?.persona);
     const personaNegative =
-      this.liveOverrideNegative("persona") || contentSafeNegatives(CandidElement.PERSONA_NEGATIVE);
+      (freshUser ? "" : this.liveOverrideNegative("persona")) || contentSafeNegatives(CandidElement.PERSONA_NEGATIVE);
     const prompt = instruction ? `${basePrompt} Right now: ${instruction}.` : basePrompt;
     this.drawStatus("persona", info.name + (refs.length ? ` (${refs.length} reference)` : ""));
     const res = await api("/api/characters/avatar-generation", {
