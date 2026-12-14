@@ -84,6 +84,14 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 - [x] Picking an outfit in the chat's own wardrobe now becomes the state (0.1.119-0.1.122). wardrobe.active is a record ({outfit:{id}, form:null}), not an id string, so the seed silently matched nothing; and the director treats a supplied outfit as a hint, so the active item is now written straight into the brief.
 - [ ] Watch this in use: the mentally cheap case ("she takes the jacket off") depends on the director editing one field, so drift is possible. The boxes are the correction path.
 
+## Call boundaries and framing
+
+- [x] OK in the settings sheet saves and returns to the chat (0.1.124-0.1.127): it used to leave the call view open, and was hidden before a first draw, so "save without starting a call" was impossible.
+- [x] The call boundary shows in the transcript (0.1.125-0.1.127): a `[call start]` / `[call end]` row, written as a narrator message so ME's roleplay view actually renders it (system rows are filtered out) and the model reads it as system text. Needed the chat-write permission.
+- [x] The `=braces=` command now explains itself in the Commands block (0.1.124), including "your own action only".
+- [x] Custom framing that names the waist is treated as below the chest (0.1.124): the matcher used to miss "close-up of waist", so the prompt kept asking for the head and the negative did not exclude it.
+- [x] Position boxes for both sides (0.1.124), in the settings sheet and the wardrobe popup, kept in step: the text goes to the prompt as a `Position:` line and to the director as where each side is.
+
 ## Call settings
 
 - [x] Phone cameras split into propped upright and propped sideways for both sides (0.1.75). A sideways phone renders landscape at 1280x720 like the laptop, an upright one stays portrait.
