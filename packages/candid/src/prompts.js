@@ -111,6 +111,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
       appearanceLine,
       `Wide full-body shot. ${info.name} is standing in the bedroom, her whole body from the top of her hair to her bare feet is inside the frame, bare feet on the floor visible at the bottom with clear space below them, head at the top with clear space above it. She is small in the frame, with the bed and room around her, ${wideCamera}.`,
       sceneLine(brief),
+      settings.herPoseText ? `Position: ${clean(settings.herPoseText)}.` : "",
       outfitLine,
       guessLine,
       "Natural and candid, a slight softness in the image, the background softly blurred.",
@@ -127,6 +128,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
     `${info.name} is in the shot, ${cameraPhrase(settings.herCamera)}.`,
     framingPhrase(settings.framing, settings.customFraming, settings.herCamera),
     sceneLine(brief),
+    settings.herPoseText ? `Position: ${clean(settings.herPoseText)}.` : "",
     outfitLine,
     guessLine,
     "Natural and candid, a slight softness in the image, the background softly blurred.",
@@ -149,6 +151,7 @@ export const personaPrompt = (info, settings, outfit, allowGuess, styleTags, bri
     `${cameraPhrase(settings.yourCamera).charAt(0).toUpperCase()}${cameraPhrase(settings.yourCamera).slice(1)}.`,
     framingPhrase(settings.yourFraming, settings.customYourFraming, settings.yourCamera),
     sceneLine(brief),
+    settings.yourPoseText ? `Position: ${clean(settings.yourPoseText)}.` : "",
     "Natural and candid, a slight softness in the image, the background softly blurred.",
     contentRule,
     "If reference images are supplied, keep the person's face, hair and clothing consistent with them.",
@@ -172,6 +175,8 @@ export const directorPrompt = (context) => [
       context.characterOutfit ? `Character outfit: ${context.characterOutfit}.` : "Character outfit: the wardrobe is empty, choose one.",
       context.personaOutfit ? `Persona outfit: ${context.personaOutfit}.` : "Persona outfit: the wardrobe is empty, choose one.",
       context.personaNote ? `The user says about their own camera: ${clean(context.personaNote)}` : "",
+      context.characterPose ? `Where the character is and what she is doing: ${clean(context.characterPose)}.` : "",
+      context.personaPose ? `Where the user is and what they are doing: ${clean(context.personaPose)}.` : "",
       context.previousOutfits
         ? `Previous brief, keep these outfits and rooms unless the messages change them: ${clean(context.previousOutfits)}`
         : "",

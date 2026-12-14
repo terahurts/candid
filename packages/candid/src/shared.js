@@ -24,6 +24,8 @@ export const DEFAULT_SETTINGS = {
   initialOutfit: "",
   yourLocation: "",
   yourOutfitText: "",
+  herPoseText: "",
+  yourPoseText: "",
   lookMode: "add",
   lookText: "",
   styleProfileId: "photorealistic",
@@ -125,7 +127,10 @@ export const resolveOutfit = (info, settings, side) => {
   return { text: "", item: null, allowGuess: true };
 };
 
-export const isBelowWaist = (note) =>
-  /below the waist|waist down|hips? down|from the hips|thighs?|legs?|feet|midriff|torso|chest down/i.test(
-    String(note || ""),
+export const isBelowWaist = (note) => {
+  const text = String(note || "");
+  if (/waist[- ]?up|upper body|from the waist up|chest up|bust|shoulders? and (face|head)/i.test(text)) return false;
+  return /below the waist|waist down|hips? down|from the hips|thighs?|legs?|feet|midriff|torso|chest down|waist|hips?|belly|stomach/i.test(
+    text,
   );
+};

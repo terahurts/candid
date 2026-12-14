@@ -210,6 +210,8 @@ export async function activate(context) {
         characterOutfit,
         personaOutfit,
         personaNote: settings.personaBriefMode === "custom" ? settings.personaBriefNote : "",
+        characterPose: settings.herPoseText || "",
+        personaPose: settings.yourPoseText || "",
         initialLocation: settings.initialLocation || "",
         initialOutfit: settings.initialOutfit || "",
         previousOutfits: previous
@@ -433,6 +435,13 @@ export async function activate(context) {
           next.frames = { character: null, persona: null };
         }
         await saveSession(chatId, next);
+        if (next.active !== session.active && typeof runtime.persistence.appendMessages === "function") {
+          await runtime.persistence
+            .appendMessages(chatId, [
+              { role: "system", characterId: null, content: next.active ? "[call start]" : "[call end]" },
+            ])
+            .catch(() => {});
+        }
         return reply.send({ active: next.active, frames: next.frames });
       });
 
@@ -481,6 +490,8 @@ export async function activate(context) {
           yourOutfit: settings.yourOutfit || "",
           yourLocation: settings.yourLocation || "",
           yourOutfitText: settings.yourOutfitText || "",
+          herPoseText: settings.herPoseText || "",
+          yourPoseText: settings.yourPoseText || "",
           wardrobeSeenId: settings.wardrobeSeenId || "",
           yourWardrobeSeenId: settings.yourWardrobeSeenId || "",
           lookText: settings.lookText || "",
@@ -688,7 +699,8 @@ export async function activate(context) {
   api.registerConversationCommand?.({
     commandType: "video_frame",
     tags: ["video_frame"],
-    description: "Ask Candid for a new camera frame of the character.",
+    description:
+      "Perform a physical action on your own camera: wrap the action in equals signs and it is shown in a new picture, for example =she pushes her chair back and stands=. Use it when what you are doing matters more than what you are saying. Only ever describe your own action, never the other person's, and never mention the command or its tags.",
     async handler({ chatId }) {
       const session = await getSession(chatId);
       await saveSession(chatId, { ...session, pendingFrameRequest: true });
@@ -703,5 +715,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.123" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.124" };
 }

@@ -1088,6 +1088,8 @@ class CandidElement extends HTMLElement {
             <label><span>Her outfit</span><input data-state="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
             <label><span>Your location</span><input data-state="your-location" maxlength="200" placeholder="e.g. a dark study with the monitor glowing" /></label>
             <label><span>Your outfit</span><input data-state="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
+            <label><span>Her position</span><input data-state="her-pose" maxlength="200" placeholder="e.g. sitting on the edge of the bed" /></label>
+            <label><span>Your position</span><input data-state="your-pose" maxlength="200" placeholder="e.g. sitting at the desk" /></label>
           </div>
           <div class="foot">
             <button id="refresh">Refresh both</button>
@@ -1134,6 +1136,9 @@ class CandidElement extends HTMLElement {
               <label class="field">Her outfit
                 <input id="initial-outfit" data-state="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" />
               </label>
+              <label class="field">Her position
+                <input id="her-pose" data-state="her-pose" maxlength="200" placeholder="e.g. sitting on the edge of the bed" />
+              </label>
               <label class="field">Chat panel
                 <select id="chat-side"><option value="right">Right</option><option value="left">Left</option></select>
               </label>
@@ -1151,6 +1156,9 @@ class CandidElement extends HTMLElement {
               </label>
               <label class="field">Your outfit
                 <input id="your-outfit-text" data-state="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" />
+              </label>
+              <label class="field">Your position
+                <input id="your-pose" data-state="your-pose" maxlength="200" placeholder="e.g. sitting at the desk" />
               </label>
               <label class="field">Extra details
                 <textarea id="look" maxlength="1200" placeholder="Optional extras: glasses, a cast, dyed hair."></textarea>
@@ -1457,6 +1465,7 @@ class CandidElement extends HTMLElement {
     for (const el of this._overlay.querySelectorAll("[data-state]")) {
       const key = el.dataset.state;
       const side = key.startsWith("your-") ? "user" : "character";
+      const isPose = key.endsWith("-pose");
       // Typing marks the field as owned by the user; it stays that way until the
       // edit has been stored, so a redraw in the meantime cannot overwrite it.
       el.addEventListener("input", () => {
@@ -1469,7 +1478,8 @@ class CandidElement extends HTMLElement {
             twin.dataset.dirty = "1";
           }
         }
-        void this.pushTrackedState(side);
+        if (isPose) void this.saveSettings();
+        else void this.pushTrackedState(side);
       });
     }
     $("custom-framing", this._overlay).addEventListener("input", () => {
@@ -1562,6 +1572,9 @@ class CandidElement extends HTMLElement {
       this.state.setupOpen = false;
       this.showSetup(false);
       await this.saveSettings();
+      // OK means save and go back to the chat, never start a call.
+      this._overlay.style.display = "none";
+      this.showLauncher(true);
       this.setStatus("Settings saved.");
     });
     $("hangup", this._overlay).addEventListener("click", async () => {
@@ -1571,6 +1584,11 @@ class CandidElement extends HTMLElement {
       this._callLive = false;
       this.renderLauncherIcon();
       await this.setCallActive(false);
+      try {
+        await this.reloadMessages();
+      } catch {
+        /* the note shows on the next open either way */
+      }
       // The server drops the frame files; the view drops them too, so the next
       // call starts from an empty camera and draws again.
       this.state.frames = { character: null, persona: null };
@@ -1690,6 +1708,8 @@ class CandidElement extends HTMLElement {
     $("initial-outfit", this._overlay).value = s.initialOutfit || "";
     $("your-location", this._overlay).value = s.yourLocation || "";
     $("your-outfit-text", this._overlay).value = s.yourOutfitText || "";
+    $("her-pose", this._overlay).value = s.herPoseText || "";
+    $("your-pose", this._overlay).value = s.yourPoseText || "";
     $("size", this._overlay).value = s.size;
     $("refresh-every", this._overlay).value = String(s.refreshEvery || 0);
     $("style-profile", this._overlay).value = s.styleProfileId || "photorealistic";
@@ -1771,6 +1791,8 @@ class CandidElement extends HTMLElement {
       initialOutfit: $("initial-outfit", this._overlay).value.trim(),
       yourLocation: $("your-location", this._overlay).value.trim(),
       yourOutfitText: $("your-outfit-text", this._overlay).value.trim(),
+      herPoseText: $("her-pose", this._overlay).value.trim(),
+      yourPoseText: $("your-pose", this._overlay).value.trim(),
       size: $("size", this._overlay).value,
       refreshEvery: Math.min(
         50,
@@ -2506,6 +2528,8 @@ class CandidElement extends HTMLElement {
       outfit: s.yourOutfit,
       look: normWords(s.lookText),
       lookMode: s.lookMode,
+      herPoseText: normWords(s.herPoseText),
+      yourPoseText: normWords(s.yourPoseText),
       style: s.styleProfileId,
     });
   }
@@ -3109,6 +3133,8 @@ class CandidElement extends HTMLElement {
     set("initial-outfit", brief.character?.outfit || "");
     set("your-location", brief.persona?.room || "");
     set("your-outfit-text", brief.persona?.outfit || "");
+    set("her-pose", this.state.settings?.herPoseText || "");
+    set("your-pose", this.state.settings?.yourPoseText || "");
   }
 
   /** A hand edit is the new state, not a pin: the tracker carries on from it. */
