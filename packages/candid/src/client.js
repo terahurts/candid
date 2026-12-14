@@ -1647,7 +1647,8 @@ class CandidElement extends HTMLElement {
     $("setup", this._overlay).classList.toggle("show", open);
     $("setup-title", this._overlay).textContent = this.state.frames.character ? "Call settings" : "Start a Candid call";
     $("start", this._overlay).textContent = this.state.frames.character ? "Apply and redraw" : "Start call";
-    $("apply", this._overlay).style.display = this.state.frames.character ? "" : "none";
+    // OK is always offered: save and go back to the chat, even before a call exists.
+    $("apply", this._overlay).style.display = "";
   }
 
   closeSetup() {
