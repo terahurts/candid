@@ -92,6 +92,10 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 - [x] Custom framing that names the waist is treated as below the chest (0.1.124): the matcher used to miss "close-up of waist", so the prompt kept asking for the head and the negative did not exclude it.
 - [x] Position boxes for both sides (0.1.124), in the settings sheet and the wardrobe popup, kept in step: the text goes to the prompt as a `Position:` line and to the director as where each side is.
 
+## Prompt reuse
+
+- [x] "New prompt each draw" checkbox per camera (0.1.128): checked discards the stored prompt for that side before the draw and rebuilds it from the current settings; unchecked reuses the stored prompt. Verified both ways (override dropped when checked, kept when not).
+
 ## Call settings
 
 - [x] Phone cameras split into propped upright and propped sideways for both sides (0.1.75). A sideways phone renders landscape at 1280x720 like the laptop, an upright one stays portrait.
