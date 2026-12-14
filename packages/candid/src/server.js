@@ -438,7 +438,9 @@ export async function activate(context) {
         if (next.active !== session.active && typeof runtime.persistence.appendMessages === "function") {
           await runtime.persistence
             .appendMessages(chatId, [
-              { role: "system", characterId: null, content: next.active ? "[call start]" : "[call end]" },
+              // narrator, not system: ME's roleplay view hides system rows, so a
+              // system note would be in context but invisible in the transcript.
+              { role: "narrator", characterId: null, content: next.active ? "[call start]" : "[call end]" },
             ])
             .catch(() => {});
         }
@@ -715,5 +717,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.124" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.125" };
 }
