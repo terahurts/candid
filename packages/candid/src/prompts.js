@@ -75,7 +75,7 @@ export const contentSafeNegatives = (text) =>
     .join(", ");
 
 const styleSuffix = (styleTags) => {
-  const tags = clean(styleTags);
+  const tags = clean(styleTags).replace(/[.\s]+$/, "");
   return tags ? `Style: ${tags}.` : "";
 };
 

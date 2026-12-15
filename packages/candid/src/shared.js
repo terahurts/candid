@@ -105,19 +105,14 @@ export const clothingState = (text) => {
 export const personaLook = (info, settings) => {
   const base = appearanceText(info, settings.yourAppearance || "auto");
   const additions = clean(settings.lookText);
+  const tidyBase = base.replace(/[.\s]+$/, "");
   if (settings.lookMode === "replace") return additions || base || "a person in their late twenties";
-  return [base, additions].filter(Boolean).join(", ") || "a person in their late twenties";
+  return [tidyBase, additions].filter(Boolean).join(", ") || "a person in their late twenties";
 };
 
 export const resolveOutfit = (info, settings, side) => {
   const items = info.wardrobe || [];
   const pick = (side === "char" ? settings.herOutfit : settings.yourOutfit) || "auto";
-  if (side === "user") {
-    const look = clean(settings.lookText);
-    const dress = clothingState(look);
-    if (dress === "undressed") return { text: "not wearing a shirt", item: null, allowGuess: false };
-    if (dress === "dressed") return { text: look, item: null, allowGuess: false };
-  }
   if (pick === "none") return { text: "", item: null, allowGuess: false };
   if (pick !== "auto" && pick !== "") {
     const item = items.find((entry) => entry.id === pick);
