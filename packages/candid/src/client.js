@@ -3557,7 +3557,8 @@ class CandidElement extends HTMLElement {
   showTrackedState(brief) {
     if (!this._overlay) return;
     if (this.isGroup()) {
-      const active = this.state.groupBriefs?.[this.state.activeId] || this.state.session?.participants?.[this.state.activeId]?.brief || null;
+      const fallback = this.state.session?.participants?.[this.state.activeId]?.brief || null;
+      const active = this.state.groupBriefs?.[this.state.activeId] || (fallback?.character && !fallback.outfit ? fallback.character : fallback) || null;
       brief = {
         character: active,
         persona: brief?.persona || this.state.groupPersonaBrief || this.state.session?.brief?.persona || this.state.session?.personaBrief || null,

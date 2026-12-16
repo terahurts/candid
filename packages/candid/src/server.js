@@ -805,6 +805,7 @@ export async function activate(context) {
         const out = {};
         for (const { id, info } of list) {
           const state = nextParticipants[id] || {};
+          const storedBrief = state.brief && typeof state.brief === "object" && state.brief.character && !state.brief.outfit ? state.brief.character : state.brief;
           const wardrobe = await wardrobeFor(id, chatId);
           const wActive = activeOfWardrobe(wardrobe);
           const wText = itemTextOf(wardrobe);
@@ -822,8 +823,8 @@ export async function activate(context) {
             personaBriefMode: settings.personaBriefMode || "",
             personaBriefNote: settings.personaBriefNote || "",
           });
-          if (state.brief && state.reuseKey === reuseKey) {
-            out[id] = state.brief;
+          if (storedBrief && state.reuseKey === reuseKey) {
+            out[id] = storedBrief;
             continue;
           }
           const brief = await directorBrief(
@@ -833,10 +834,10 @@ export async function activate(context) {
             persona,
             seedOutfit,
             personaOutfit,
-            state.brief || null,
+            storedBrief ? { character: storedBrief, persona: personaBrief || null } : null,
           ).catch(() => null);
           if (!brief) {
-            if (state.brief) out[id] = state.brief;
+            if (storedBrief) out[id] = storedBrief;
             continue;
           }
           const cb = { ...(brief.character || {}) };
@@ -900,17 +901,23 @@ export async function activate(context) {
               /* already gone */
             }
           }
+          // The client draws with a { character, persona } wrapper; the stored brief
+          // for one participant is the flat { room, outfit, pose, expression } object.
+          const flatBrief = brief && typeof brief === "object" ? brief.character || brief : null;
           const frame = {
             filePath,
             width: Number(width) || 0,
             height: Number(height) || 0,
             prompt: String(prompt || "").slice(0, 8000),
-            brief: brief || null,
+            brief: null,
             signature: String(signature || "").slice(0, 4000),
             messageCount: Number(messageCount) || 0,
             createdAt: new Date().toISOString(),
           };
-          const whoBrief = brief || (who === "persona" ? session.personaBrief : next.participants[who]?.brief) || null;
+          const storeBrief = who === "persona" ? flatBrief || session.personaBrief || null : flatBrief;
+          const stored = next.participants[who]?.brief || null;
+          const flatStored = stored && typeof stored === "object" && stored.character && !stored.outfit ? stored.character : stored;
+          const whoBrief = storeBrief || flatStored || null;
           frame.brief = whoBrief;
           let frames = session.frames;
           if (who === "persona") {
@@ -1041,5 +1048,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.134" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.135" };
 }
