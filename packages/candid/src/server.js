@@ -360,6 +360,23 @@ export async function activate(context) {
         const { chatId } = req.params;
         const side = req.body?.side === "user" ? "persona" : "character";
         const session = await getSession(chatId);
+        const characterId = typeof req.body?.characterId === "string" ? req.body.characterId : null;
+        const ids = (await runtime.persistence.getChat(chatId).catch(() => null))?.characterIds || [];
+        if (characterId && ids.length > 1 && ids.includes(characterId)) {
+          // Group: the edit belongs to one character's brief, not the shared one.
+          const state = { ...((session.participants || {})[characterId] || {}) };
+          const brief = { ...(state.brief || {}) };
+          if (typeof req.body?.outfit === "string") brief.outfit = req.body.outfit.trim();
+          if (typeof req.body?.location === "string") brief.room = req.body.location.trim();
+          if (typeof req.body?.pose === "string") brief.pose = req.body.pose.trim();
+          const next = { ...session, participants: { ...(session.participants || {}), [characterId]: { ...state, brief, reuseKey: null } } };
+          if (characterId === ids[0] && next.brief) {
+            next.brief = { ...next.brief, character: brief };
+            next.briefReuseKey = null;
+          }
+          await saveSession(chatId, next);
+          return reply.send({ brief: next.brief || null, participantBrief: brief });
+        }
         if (!session.brief) return reply.send({ brief: null });
         const next = { ...session.brief, [side]: { ...(session.brief[side] || {}) } };
         if (typeof req.body?.outfit === "string") next[side].outfit = req.body.outfit.trim();
@@ -1024,5 +1041,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.133" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.134" };
 }

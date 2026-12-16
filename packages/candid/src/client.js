@@ -1502,7 +1502,7 @@ class CandidElement extends HTMLElement {
             twin.dataset.dirty = "1";
           }
         }
-        if (isPose) void this.saveSettings();
+        if (isPose && !this.isGroup()) void this.saveSettings();
         else void this.pushTrackedState(side);
       });
     }
@@ -1604,6 +1604,7 @@ class CandidElement extends HTMLElement {
     });
     $("hangup", this._overlay).addEventListener("click", async () => {
       this._joinAbort = true;
+      this.stopGroupWatch();
       if (this.isGroup()) {
         await api(`/api/candid/group/restore/${encodeURIComponent(this.state.chatId)}`, {
           method: "POST",
@@ -2555,6 +2556,16 @@ class CandidElement extends HTMLElement {
     if (this.cadenceGap() >= every) {
       this._cadenceBusy = true;
       this.renderCadence();
+      if (this.isGroup()) {
+        const seen = Number(this.state.lastAssistantCount) || 0;
+        const fresh = this.state.messages.filter((m) => m.role === "assistant").slice(seen);
+        const ids = [...new Set(fresh.map((m) => m.characterId).filter((id) => id && this.participant(id)))];
+        void Promise.resolve(this.redrawSpeakers(ids.length ? ids : [this.state.activeId])).finally(() => {
+          this._cadenceBusy = false;
+          this.renderCadence();
+        });
+        return this.renderCadence();
+      }
       void Promise.resolve(this.refresh("both")).finally(() => {
         this._cadenceBusy = false;
         this.renderCadence();
@@ -2616,6 +2627,8 @@ class CandidElement extends HTMLElement {
         briefs = res.briefs || briefs;
         personaBrief = res.personaBrief || personaBrief;
         this.state.groupBriefs = briefs;
+        this.state.groupPersonaBrief = personaBrief;
+        this.showTrackedState({ character: briefs[this.state.activeId] || null, persona: personaBrief });
       } catch {
         /* joining still works without a fresh brief */
       }
@@ -2647,6 +2660,7 @@ class CandidElement extends HTMLElement {
       if (!this._joinAbort) {
         this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
         this.setStatus("Everyone has joined.");
+        this.startGroupWatch();
       }
     } finally {
       this._joining = false;
@@ -2726,6 +2740,8 @@ class CandidElement extends HTMLElement {
         briefs = res.briefs || briefs;
         personaBrief = res.personaBrief || personaBrief;
         this.state.groupBriefs = briefs;
+        this.state.groupPersonaBrief = personaBrief;
+        this.showTrackedState({ character: briefs[this.state.activeId] || null, persona: personaBrief });
       } catch {
         /* the frame still draws without a fresh brief */
       }
@@ -3243,6 +3259,81 @@ class CandidElement extends HTMLElement {
     this.state.activeId = id;
     this.renderGroup();
     this.fillForm();
+    this.showTrackedState({
+      character: this.state.groupBriefs?.[id] || this.state.session?.participants?.[id]?.brief || null,
+      persona: this.state.groupPersonaBrief || this.state.session?.brief?.persona || this.state.session?.personaBrief || null,
+    });
+  }
+
+  /** While a group call is live, notice replies typed from the chat's own reply bar. */
+  startGroupWatch() {
+    this.stopGroupWatch();
+    if (!this.isGroup()) return;
+    this._groupWatch = window.setInterval(() => {
+      void this.pollGroupReplies();
+    }, 5000);
+  }
+
+  stopGroupWatch() {
+    if (this._groupWatch) {
+      clearInterval(this._groupWatch);
+      this._groupWatch = null;
+    }
+  }
+
+  async pollGroupReplies() {
+    if (!this.isGroup() || this._joining || this.state.busy || this._speakerBusy || this.state.streaming) return;
+    try {
+      const raw = await api(`/api/chats/${encodeURIComponent(this.state.chatId)}/messages`);
+      const list = Array.isArray(raw) ? raw : raw.items || [];
+      const count = list.filter((m) => m.role === "assistant").length;
+      const seen = Number(this.state.lastAssistantCount) || 0;
+      if (count <= seen) return;
+      const fresh = list.filter((m) => m.role === "assistant").slice(seen);
+      const ids = [...new Set(fresh.map((m) => m.characterId).filter((id) => id && this.participant(id)))];
+      this.state.messages = list;
+      this.renderMessages();
+      HOST?.queryClient?.invalidateQueries?.({ queryKey: ["chats", "messages", this.state.chatId] });
+      if (!ids.length) {
+        this.state.lastAssistantCount = count;
+        return;
+      }
+      await this.redrawSpeakers(ids);
+    } catch {
+      /* the watcher retries on the next tick */
+    }
+  }
+
+  /** Speaker-only redraw: every character who replied since the last draw gets a new frame. */
+  async redrawSpeakers(ids) {
+    if (!this.isGroup() || this._speakerBusy) return;
+    const list = (ids || []).filter((id) => this.participant(id));
+    if (!list.length) return;
+    this._speakerBusy = true;
+    try {
+      let briefs = this.state.groupBriefs || {};
+      let personaBrief = this.state.groupPersonaBrief || null;
+      try {
+        const res = await api(`/api/candid/group/brief/${encodeURIComponent(this.state.chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({ settings: this.state.settings }),
+        });
+        briefs = res.briefs || briefs;
+        personaBrief = res.personaBrief || personaBrief;
+        this.state.groupBriefs = briefs;
+        this.state.groupPersonaBrief = personaBrief;
+      } catch {
+        /* draw from the last known briefs */
+      }
+      for (const id of list) {
+        const entry = this.participant(id);
+        this.setStatus(`Redrawing ${entry?.name || "character"}...`);
+        await this.renderCharacter({ character: briefs[id] || null }, id).catch(() => null);
+      }
+      this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
+    } finally {
+      this._speakerBusy = false;
+    }
   }
 
   showActiveFrame() {
@@ -3464,7 +3555,15 @@ class CandidElement extends HTMLElement {
 
   /** The brief is the wardrobe state; the settings boxes are its visible copy. */
   showTrackedState(brief) {
-    if (!brief || !this._overlay) return;
+    if (!this._overlay) return;
+    if (this.isGroup()) {
+      const active = this.state.groupBriefs?.[this.state.activeId] || this.state.session?.participants?.[this.state.activeId]?.brief || null;
+      brief = {
+        character: active,
+        persona: brief?.persona || this.state.groupPersonaBrief || this.state.session?.brief?.persona || this.state.session?.personaBrief || null,
+      };
+    }
+    if (!brief) return;
     // A field being typed into is never overwritten: a draw that starts mid-edit
     // used to repaint the box from the old brief and wipe what was being entered.
     const set = (key, value) => {
@@ -3478,7 +3577,7 @@ class CandidElement extends HTMLElement {
     set("initial-outfit", brief.character?.outfit || "");
     set("your-location", brief.persona?.room || "");
     set("your-outfit-text", brief.persona?.outfit || "");
-    set("her-pose", this.state.settings?.herPoseText || "");
+    set("her-pose", this.isGroup() ? brief.character?.pose || "" : this.state.settings?.herPoseText || "");
     set("your-pose", this.state.settings?.yourPoseText || "");
   }
 
@@ -3486,19 +3585,27 @@ class CandidElement extends HTMLElement {
   async pushTrackedState(side) {
     const chatId = this.state?.chatId || this._props?.chatId;
     if (!chatId) return;
-    const brief = side === "character" ? this.state.session?.brief?.character : this.state.session?.brief?.persona;
+    const grouped = this.isGroup() && side === "character";
+    const brief = side === "character"
+      ? (grouped ? this.state.groupBriefs?.[this.state.activeId] : this.state.session?.brief?.character)
+      : this.state.session?.brief?.persona || this.state.groupPersonaBrief;
     const box = (key) => this._overlay.querySelector(`[data-state="${key}"]`)?.value ?? "";
     const wants =
       side === "character"
-        ? { outfit: box("initial-outfit"), location: box("initial-location") }
+        ? { outfit: box("initial-outfit"), location: box("initial-location"), pose: box("her-pose") }
         : { outfit: box("your-outfit-text"), location: box("your-location") };
     const body = { side };
+    if (grouped) body.characterId = this.state.activeId;
     if (wants.outfit !== String(brief?.outfit || "")) body.outfit = wants.outfit;
     if (wants.location !== String(brief?.room || "")) body.location = wants.location;
-    if (body.outfit === undefined && body.location === undefined) return;
+    if (grouped && wants.pose !== String(brief?.pose || "")) body.pose = wants.pose;
+    if (body.outfit === undefined && body.location === undefined && body.pose === undefined) return;
     try {
       const res = await api(`/api/candid/state/${encodeURIComponent(chatId)}`, { method: "POST", body: JSON.stringify(body) });
       if (res?.brief) this.state.session = { ...(this.state.session || {}), brief: res.brief };
+      if (grouped && res?.participantBrief) {
+        this.state.groupBriefs = { ...(this.state.groupBriefs || {}), [this.state.activeId]: res.participantBrief };
+      }
       for (const el of this._overlay.querySelectorAll("[data-state]")) delete el.dataset.dirty;
     } catch {
       /* the next brief rewrite picks the settings up anyway */
