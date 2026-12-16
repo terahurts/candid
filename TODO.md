@@ -22,7 +22,7 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 
 - [x] Slice 1, server (0.1.130): participants route, per-participant briefs (director per character, cached), group frame save/serve, mute/unmute/restore through chat metadata with the previous list remembered. Legacy 1:1 fields stay mirrored to the first character.
 - [x] Slice 2, client layout (0.1.131): group strip of CSS-scaled tiles for the non-active characters, active participant large, click a tile to focus (no re-render), placeholders "<name> is joining…", per-participant draw on the active character, transcript names from message.characterId. Verified in the Scooby Gang chat: tile switch works, drawing Velma saved her frame and lit her tile.
-- [ ] Slice 3: join sequence on call open (mute all but active via /group/mute, render active first, unmute + trigger each per frame), restore on hang-up.
+- [x] Slice 3 (0.1.132): join sequence on Start - mute the rest, draw each at full size in order, unmute + trigger a reply as each frame lands (verified Scooby Gang: Daphne -> Velma -> Shaggy -> Scooby, placeholders until drawn, status 'Everyone has joined.'), restore mutes and clear frames on hang-up.
 - [ ] Slice 4: speaker-only redraw from message.characterId + reply-bar trigger via /api/generate forCharacterId.
 - [ ] Slice 5: per-character state boxes/wardrobe popup follow the active participant; brief per participant editable.
 
