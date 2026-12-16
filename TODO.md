@@ -10,6 +10,14 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 - [ ] Group layout: one large focused frame, up to four smaller character frames, plus the user's own view. Each small frame carries a button that swaps it into the focused slot.
 - [ ] Redraws for the extra characters run slower than the focused one: focused draws count per extra draw, or extra frames redraw only on a manual tap. Configurable, with a sane default.
 
+## Group decisions (locked 16/12/2026)
+
+- `individual` mode only; a `merged` chat asks once before switching for the call and restores the old mode on hang-up.
+- Join: placeholder -> render full frame -> unmute -> trigger first reply, per character as each frame lands, active character first.
+- One render size: every character frame at full size, extras CSS-scaled; clicking a panel promotes it with no re-render.
+- Trigger lives on ME's reply bar for now (no overlay button, no @ picker).
+- Sandbox-only development; live stays on the one-to-one build until the group work is signed off.
+
 ## Group test findings (sandbox, Scooby Gang chat zsLeZWJ-QWVHD-aACwIZO)
 
 Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existed); group chat with Daphne, Velma, Shaggy, Scooby + Fred persona.
