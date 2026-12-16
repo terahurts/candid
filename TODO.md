@@ -10,6 +10,18 @@ Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so t
 - [ ] Group layout: one large focused frame, up to four smaller character frames, plus the user's own view. Each small frame carries a button that swaps it into the focused slot.
 - [ ] Redraws for the extra characters run slower than the focused one: focused draws count per extra draw, or extra frames redraw only on a manual tap. Configurable, with a sane default.
 
+## Group test findings (sandbox, Scooby Gang chat zsLeZWJ-QWVHD-aACwIZO)
+
+Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existed); group chat with Daphne, Velma, Shaggy, Scooby + Fred persona.
+
+- Mute works: `inactiveCharacterIds` = 3 of 4, normal user message -> only the active character replied.
+- Muted characters cannot be forced: `forCharacterId` on a muted character was ignored and the reply came from the active character instead. Candid must unmute BEFORE triggering a reply. Unmuted `forCharacterId` replies as that character (verified Velma, Shaggy).
+- `individual` + `sequential`: one assistant message per character in `characterIds` order, each with its own `characterId`. Good for per-speaker frames.
+- `individual` + `manual`: a plain user message is saved with NO replies; `forCharacterId` produces exactly one reply from that character.
+- `@name` with `mentionedCharacterNames` in manual mode: the mentioned character replied first, then all others followed. Needs a decision before using @ as a single-character trigger.
+- `merged` mode: one assistant message for the whole group with speaker-tagged text inside it; `characterId` is the first character (Daphne) not the speaker. Cannot identify who spoke from the row.
+- Metadata must be written via PATCH /api/chats/:id/metadata (PATCH /:id with {metadata} replaced the whole blob and dropped the group keys).
+
 ## Chat awareness
 
 - [ ] Make the character aware, through context, of the `=braces=` markers and what they do, so she can write a view change in a reply and have that frame redraw on demand.
