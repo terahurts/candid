@@ -888,6 +888,13 @@ class CandidElement extends HTMLElement {
         #candid-overlay .frame-handle.show { display: flex; }
         #candid-overlay .frame-handle::after { content: "⤡"; font-size: 13px; line-height: 1; }
         #candid-overlay .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); }
+        #candid-overlay .group-strip { position: absolute; left: 12px; bottom: 12px; z-index: 4; display: none; gap: 8px; }
+        #candid-overlay .group-strip.show { display: flex; }
+        #candid-overlay .group-tile { width: 104px; height: 138px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.18); background: #14141c; cursor: pointer; position: relative; padding: 0; }
+        #candid-overlay .group-tile:hover { border-color: rgba(255,255,255,.5); }
+        #candid-overlay .group-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        #candid-overlay .group-tile .group-empty { display: flex; align-items: center; justify-content: center; height: 100%; padding: 6px; font-size: 10px; color: #94a3b8; text-align: center; box-sizing: border-box; }
+        #candid-overlay .group-tile .group-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; font-size: 10px; background: rgba(0,0,0,.55); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #candid-overlay .pip { position: absolute; right: 16px; bottom: 70px; width: 160px; height: 200px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #15151f; z-index: 3; cursor: grab; touch-action: none; user-select: none; }
         #candid-overlay .pip.dragging { cursor: grabbing; }
         #candid-overlay .pip img { width: 100%; height: 100%; object-fit: cover; display: none; user-select: none; -webkit-user-drag: none; }
@@ -1069,6 +1076,7 @@ class CandidElement extends HTMLElement {
           <div class="frame-handle" id="frame-handle" title="Drag to resize her frame. Double-click to reset."></div>
           <div class="empty" id="char-empty">Connecting camera...</div>
           <div class="pip"><img id="user-img" alt="" /><div class="empty" id="user-empty">You</div></div>
+          <div class="group-strip" id="group-strip"></div>
           <div class="rails">
             <div class="rail" id="rail-char">
               <div class="rail-title">Her camera</div>
@@ -1245,6 +1253,10 @@ class CandidElement extends HTMLElement {
       setupOpen: true,
       previewOpen: false,
       lastAssistantCount: 0,
+      group: null,
+      activeId: null,
+      participantFrames: {},
+      groupBriefs: {},
     };
 
     this.bind();
@@ -1276,7 +1288,8 @@ class CandidElement extends HTMLElement {
       await this.loadStyleProfiles();
       this.state.frames = data.session.frames || { character: null, persona: null };
       this.state.lastAssistantCount = data.session.lastFrameAssistantCount || 0;
-      const chatName = data.character?.name || data.chat?.name || "Candid";
+      await this.loadGroup();
+      const chatName = this.isGroup() ? data.chat?.name || "Candid" : data.character?.name || data.chat?.name || "Candid";
       $("title", this._overlay).textContent = chatName;
       $("chat-name", this._overlay).textContent = chatName;
       $("chat-status", this._overlay).textContent = data.chat?.connectionId ? "" : "";
@@ -1950,7 +1963,9 @@ class CandidElement extends HTMLElement {
 
   setFrames() {
     const { character, persona } = this.state.frames || {};
-    if (character?.filePath) {
+    if (this.isGroup()) {
+      this.renderGroup();
+    } else if (character?.filePath) {
       const img = $("char-img", this._overlay);
       const box = $("frame-box", this._overlay);
       const ready = () => {
@@ -1985,16 +2000,17 @@ class CandidElement extends HTMLElement {
       bubble.dataset.swipeIndex = String(Number(message.activeSwipeIndex || 0));
       const name = document.createElement("span");
       name.className = "name";
+      const speaker = message.role === "assistant" && message.characterId ? this.participant(message.characterId) : null;
       name.textContent =
         message.role === "user"
           ? this.state.context?.persona?.name || "You"
-          : this.state.context?.character?.name || "Her";
+          : speaker?.name || this.state.context?.character?.name || "Her";
       const text = document.createElement("span");
       text.className = "body";
       const body = stripTags(message.content);
       const shown = (
         message.role === "assistant"
-          ? stripNamePrefix(body, this.state.context?.character?.name)
+          ? stripNamePrefix(body, speaker?.name || this.state.context?.character?.name)
           : body
       ).slice(0, 5000);
       this.fillWithActions(text, shown);
@@ -2558,8 +2574,59 @@ class CandidElement extends HTMLElement {
     return Number(frame.messageCount || 0) !== this.state.messages.length;
   }
 
+  async refreshGroup(which) {
+    if (this.state.busy) return;
+    const data = this.state.context;
+    if (!data?.imageConnectionId) {
+      this.setStatus("No image model set for this chat.");
+      return;
+    }
+    this.state.busy = true;
+    for (const id of ["refresh", "refresh-char", "refresh-user", "settings", "start"]) {
+      const el = $(id, this._overlay);
+      if (el) el.disabled = true;
+    }
+    $("refresh-cancel", this._overlay).style.display = "";
+    try {
+      let briefs = this.state.groupBriefs || {};
+      let personaBrief = this.state.session?.personaBrief || null;
+      try {
+        const res = await api(`/api/candid/group/brief/${encodeURIComponent(this.state.chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({ settings: this.state.settings }),
+        });
+        briefs = res.briefs || briefs;
+        personaBrief = res.personaBrief || personaBrief;
+        this.state.groupBriefs = briefs;
+      } catch {
+        /* the frame still draws without a fresh brief */
+      }
+      const activeId = this.state.activeId;
+      if (which !== "user") {
+        await this.renderCharacter({ character: briefs[activeId] || null }, activeId);
+      }
+      let doUser = which !== "char";
+      if (doUser && which === "both" && !this.personaNeedsRedraw()) doUser = false;
+      if (doUser) await this.renderUser({ persona: personaBrief });
+      this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
+      this._drawing = { character: null, persona: null };
+      this.setStatus("Frames updated.");
+    } catch (error) {
+      this._drawing = { character: null, persona: null };
+      this.setStatus("Frame failed: " + error.message);
+    } finally {
+      this.state.busy = false;
+      for (const id of ["refresh", "refresh-char", "refresh-user", "settings", "start"]) {
+        const el = $(id, this._overlay);
+        if (el) el.disabled = false;
+      }
+      $("refresh-cancel", this._overlay).style.display = "none";
+    }
+  }
+
   async refresh(which) {
     if (this.state.busy) return;
+    if (this.isGroup()) return this.refreshGroup(which);
     const data = this.state.context;
     if (!data?.imageConnectionId) {
       this.setStatus("No image model set for this chat.");
@@ -2959,14 +3026,128 @@ class CandidElement extends HTMLElement {
   resolveSideInfo(side) {
     const data = this.state.context;
     if (!data) return null;
-    if (side === "char") return data.character;
+    if (side === "char") {
+      if (this.isGroup()) return this.participant()?.info || data.character;
+      return data.character;
+    }
     if (side === "user") return data.persona;
     return null;
   }
 
-  async renderCharacter(brief) {
-    const info = this.resolveSideInfo("char");
+  isGroup() {
+    return Boolean(this.state?.group && (this.state.group.participants || []).length > 1);
+  }
+
+  participant(id = this.state.activeId) {
+    return (this.state.group?.participants || []).find((p) => p.id === id) || null;
+  }
+
+  /** Group members, their frames, and which one is currently large. */
+  async loadGroup() {
+    try {
+      const g = await api(`/api/candid/participants/${encodeURIComponent(this.state.chatId)}`);
+      this.state.group = g;
+      this.state.participantFrames = {};
+      for (const p of g.participants || []) {
+        if (p.hasFrame) {
+          this.state.participantFrames[p.id] = {
+            url: `/api/candid/group/frame/${encodeURIComponent(this.state.chatId)}/${p.id}`,
+            createdAt: p.frameAt || "",
+          };
+        }
+      }
+      if (g.group && (g.participants || []).length > 1) {
+        if (!this.state.activeId || !g.participants.some((p) => p.id === this.state.activeId)) {
+          this.state.activeId = g.participants[0].id;
+        }
+        this.state.groupBriefs = {};
+        for (const [id, state] of Object.entries(this.state.session?.participants || {})) {
+          if (state?.brief) this.state.groupBriefs[id] = state.brief;
+        }
+      }
+    } catch {
+      this.state.group = null;
+    }
+  }
+
+  renderGroup() {
+    if (!this._overlay) return;
+    const strip = $("group-strip", this._overlay);
+    if (!strip) return;
+    if (!this.isGroup()) {
+      strip.classList.remove("show");
+      strip.innerHTML = "";
+      return;
+    }
+    strip.classList.add("show");
+    strip.innerHTML = "";
+    for (const p of this.state.group.participants) {
+      if (p.id === this.state.activeId) continue;
+      const tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "group-tile";
+      tile.dataset.pid = p.id;
+      tile.title = `Show ${p.name}`;
+      const fr = this.state.participantFrames[p.id];
+      if (fr) {
+        const img = document.createElement("img");
+        img.alt = p.name;
+        img.src = `${fr.url}?t=${encodeURIComponent(fr.createdAt || "")}`;
+        tile.appendChild(img);
+      } else {
+        const d = document.createElement("div");
+        d.className = "group-empty";
+        d.textContent = `${p.name} is joining…`;
+        tile.appendChild(d);
+      }
+      const nm = document.createElement("div");
+      nm.className = "group-name";
+      nm.textContent = p.name + (p.muted ? " (muted)" : "");
+      tile.appendChild(nm);
+      tile.addEventListener("click", () => this.setGroupActive(p.id));
+      strip.appendChild(tile);
+    }
+    this.showActiveFrame();
+  }
+
+  setGroupActive(id) {
+    if (!this.isGroup() || !this.participant(id)) return;
+    this.state.activeId = id;
+    this.renderGroup();
+    this.fillForm();
+  }
+
+  showActiveFrame() {
+    if (!this.isGroup()) return;
+    const p = this.participant();
+    const img = $("char-img", this._overlay);
+    const box = $("frame-box", this._overlay);
+    const empty = $("char-empty", this._overlay);
+    const fr = this.state.participantFrames[this.state.activeId];
+    if (fr) {
+      img.classList.add("ready");
+      img.onload = () => {
+        box.classList.add("ready");
+        this.applyFrameSize();
+        $("frame-handle", this._overlay)?.classList.add("show");
+      };
+      img.src = `${fr.url}?t=${encodeURIComponent(fr.createdAt || "")}`;
+      box.classList.add("ready");
+      empty.style.display = "none";
+      this.applyFrameSize();
+    } else {
+      img.classList.remove("ready");
+      img.removeAttribute("src");
+      box.classList.remove("ready");
+      empty.style.display = "";
+      empty.textContent = `${p?.name || "She"} is joining the video chat…`;
+    }
+  }
+
+  async renderCharacter(brief, who = null) {
+    const info = who ? this.participant(who)?.info : this.resolveSideInfo("char");
     if (!info) return;
+    const groupMode = Boolean(who && this.isGroup());
     const s = this.state.settings;
     const outfit = resolveOutfit(info, s, "char");
     const size = sizeForCharacter(s);
@@ -3014,22 +3195,28 @@ class CandidElement extends HTMLElement {
       }),
     });
     const webp = await this.toWebp(res.image);
-    const saved = await api(`/api/candid/frame/${encodeURIComponent(this.state.chatId)}`, {
-      method: "POST",
-      body: JSON.stringify({
-        side: "character",
-        base64: webp,
-        width: size.width,
-        height: size.height,
-        prompt,
-        brief,
-        messageCount: this.state.messages.filter((m) => m.role === "assistant").length,
-      }),
-    });
-    this.state.frames.character = saved.frame;
-    this.state.charSrc = webp;
-    this.setFrames();
-    this.doneDrawing("character", "Her frame updated.");
+    const count = this.state.messages.filter((m) => m.role === "assistant").length;
+    const saved = groupMode
+      ? await api(`/api/candid/group/frame/${encodeURIComponent(this.state.chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({ who, base64: webp, width: size.width, height: size.height, prompt, brief, messageCount: count }),
+        })
+      : await api(`/api/candid/frame/${encodeURIComponent(this.state.chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({ side: "character", base64: webp, width: size.width, height: size.height, prompt, brief, messageCount: count }),
+        });
+    if (groupMode) {
+      this.state.participantFrames[who] = {
+        url: `/api/candid/group/frame/${encodeURIComponent(this.state.chatId)}/${who}`,
+        createdAt: saved.frame?.createdAt || String(Date.now()),
+      };
+      this.renderGroup();
+    } else {
+      this.state.frames.character = saved.frame;
+      this.state.charSrc = webp;
+      this.setFrames();
+    }
+    this.doneDrawing("character", `${info.name}'s frame updated.`);
   }
 
   async renderUser(brief, instruction = "") {

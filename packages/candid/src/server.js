@@ -731,6 +731,7 @@ export async function activate(context) {
             id,
             name: info?.name || "Character",
             avatarPath: info?.avatarPath || null,
+            info,
             muted: inactive.has(id),
             hasFrame: Boolean(frame?.filePath),
             frameAt: frame?.createdAt || null,
@@ -1010,5 +1011,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.130" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.131" };
 }
