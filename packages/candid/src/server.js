@@ -439,6 +439,19 @@ export async function activate(context) {
             }
           }
           next.frames = { character: null, persona: null };
+          const all = [session.personaFrame, ...Object.values(session.participants || {}).map((s) => s?.frame)].filter(Boolean);
+          for (const frame of all) {
+            if (!frame?.filePath) continue;
+            try {
+              images.remove(frame.filePath);
+            } catch {
+              /* already gone */
+            }
+          }
+          next.personaFrame = null;
+          next.participants = Object.fromEntries(
+            Object.entries(session.participants || {}).map(([id, state]) => [id, { ...(state || {}), frame: null }]),
+          );
         }
         await saveSession(chatId, next);
         if (next.active !== session.active && typeof runtime.persistence.appendMessages === "function") {
@@ -1011,5 +1024,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.132" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.133" };
 }
