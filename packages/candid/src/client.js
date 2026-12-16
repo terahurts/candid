@@ -1588,7 +1588,8 @@ class CandidElement extends HTMLElement {
       this.showSetup(false);
       await this.saveSettings();
       void this.setCallActive(true);
-      this.refresh("both");
+      if (this.isGroup()) this.joinGroupCall();
+      else this.refresh("both");
     });
     // OK saves without spending a render.
     $("apply", this._overlay).addEventListener("click", async () => {
@@ -1602,6 +1603,17 @@ class CandidElement extends HTMLElement {
       this.setStatus("Settings saved.");
     });
     $("hangup", this._overlay).addEventListener("click", async () => {
+      this._joinAbort = true;
+      if (this.isGroup()) {
+        await api(`/api/candid/group/restore/${encodeURIComponent(this.state.chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({}),
+        }).catch(() => null);
+        this.state.participantFrames = {};
+        this.state.groupBriefs = {};
+        for (const p of this.state.group?.participants || []) p.muted = false;
+        if (this._overlay) this.renderGroup();
+      }
       this._overlay.style.display = "none";
       this.showLauncher(true);
       this.setStatus("Call ended.");
@@ -2572,6 +2584,122 @@ class CandidElement extends HTMLElement {
     if (frame.signature !== this.personaSettingsSignature()) return true;
     // A new message is the only thing that can give your camera something new to show.
     return Number(frame.messageCount || 0) !== this.state.messages.length;
+  }
+
+  /** Join a group call: every character stays muted until her frame lands, then
+   *  she is unmuted and asked for a greeting, one at a time, active first. */
+  async joinGroupCall() {
+    if (!this.isGroup() || this._joining) return;
+    this._joining = true;
+    this._joinAbort = false;
+    const chatId = encodeURIComponent(this.state.chatId);
+    const list = this.state.group.participants.map((p) => p.id);
+    if (!list.includes(this.state.activeId)) this.state.activeId = list[0];
+    const others = list.filter((id) => id !== this.state.activeId);
+    const all = [this.state.activeId, ...others];
+    this.state.busy = true;
+    $("refresh-cancel", this._overlay).style.display = "";
+    try {
+      await api(`/api/candid/group/mute/${chatId}`, {
+        method: "POST",
+        body: JSON.stringify({ ids: others }),
+      }).catch(() => null);
+      for (const p of this.state.group.participants) p.muted = others.includes(p.id);
+      this.renderGroup();
+      let briefs = this.state.groupBriefs || {};
+      let personaBrief = this.state.session?.personaBrief || null;
+      try {
+        const res = await api(`/api/candid/group/brief/${chatId}`, {
+          method: "POST",
+          body: JSON.stringify({ settings: this.state.settings }),
+        });
+        briefs = res.briefs || briefs;
+        personaBrief = res.personaBrief || personaBrief;
+        this.state.groupBriefs = briefs;
+      } catch {
+        /* joining still works without a fresh brief */
+      }
+      // Your own camera can render while the first character draws.
+      if (this.state.context?.imageConnectionId) {
+        void this.renderUser({ persona: personaBrief }).catch(() => null);
+      }
+      let index = 0;
+      for (const id of all) {
+        if (this._joinAbort) break;
+        index += 1;
+        const entry = this.participant(id);
+        const name = entry?.name || "Character";
+        if (!this.state.participantFrames[id]) {
+          this.setStatus(`Drawing ${name} (${index} of ${all.length})...`);
+          await this.renderCharacter({ character: briefs[id] || null }, id).catch((error) => {
+            this.setStatus(`${name} could not be drawn: ${error.message}`);
+          });
+        }
+        if (this._joinAbort) break;
+        await api(`/api/candid/group/unmute/${chatId}`, {
+          method: "POST",
+          body: JSON.stringify({ ids: [id] }),
+        }).catch(() => null);
+        if (entry) entry.muted = false;
+        this.renderGroup();
+        await this.triggerCharacter(id);
+      }
+      if (!this._joinAbort) {
+        this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
+        this.setStatus("Everyone has joined.");
+      }
+    } finally {
+      this._joining = false;
+      this.state.busy = false;
+      $("refresh-cancel", this._overlay).style.display = "none";
+      this._drawing = { character: null, persona: null };
+    }
+  }
+
+  /** Ask one character for a reply, the same way the chat's own trigger does. */
+  async triggerCharacter(id) {
+    if (!id || this.state.streaming) return;
+    const entry = this.participant(id);
+    const name = entry?.name || "Character";
+    this.state.streaming = true;
+    this.showStreaming(true);
+    this.setStatus(`${name} is answering...`);
+    try {
+      const body = {
+        chatId: this.state.chatId,
+        streaming: true,
+        skipPresenceDelay: true,
+        forCharacterId: id,
+      };
+      if (this.state.session?.conversationConnectionId) body.connectionId = this.state.session.conversationConnectionId;
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      if (res.status === 409) {
+        await this.recoverReply();
+        return;
+      }
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const reader = res.body.getReader();
+      while (true) {
+        const read = await reader.read();
+        if (read.done || this._joinAbort) break;
+      }
+      if (this._joinAbort) {
+        await reader.cancel().catch(() => null);
+        return;
+      }
+      await this.reloadMessages();
+      this.setStatus(`${name} joined the call.`);
+    } catch (error) {
+      this.setStatus(`${name} did not reply: ${error.message}`);
+    } finally {
+      this.state.streaming = false;
+      this.showStreaming(false);
+    }
   }
 
   async refreshGroup(which) {
