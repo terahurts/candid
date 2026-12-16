@@ -15,6 +15,12 @@ const defaultSession = (chatId) => ({
   settings: { ...DEFAULT_SETTINGS },
   frames: { character: null, persona: null },
   brief: null,
+  // Group support: per-character state keyed by character id. The legacy fields
+  // above stay in step with the first character so the one-to-one UI is untouched.
+  participants: {},
+  personaBrief: null,
+  personaFrame: null,
+  inactiveRestore: null,
   characterName: "",
   personaName: "",
   imageConnectionId: null,
@@ -672,6 +678,293 @@ export async function activate(context) {
         return reply.send({ session: next });
       });
 
+      // ---------------- group support (sandbox only so far) ----------------
+
+      const chatMetaOf = (chat) => {
+        if (!chat?.metadata) return {};
+        if (typeof chat.metadata === "string") {
+          try {
+            return JSON.parse(chat.metadata);
+          } catch {
+            return {};
+          }
+        }
+        return chat.metadata;
+      };
+      const activeOfWardrobe = (wardrobe) => {
+        const active = wardrobe?.active;
+        if (!active) return "";
+        if (typeof active === "string") return active;
+        return String(active.outfit?.id || active.form?.id || active.id || "");
+      };
+      const itemTextOf = (wardrobe) => {
+        const id = activeOfWardrobe(wardrobe);
+        return id ? wardrobe.items.find((item) => item.id === id)?.text || "" : "";
+      };
+      async function participantRows(chatId) {
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        const ids = Array.isArray(chat?.characterIds) ? chat.characterIds : [];
+        const rows = ids.length ? await runtime.resources.getCharacters(ids).catch(() => []) : [];
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        return ids.map((id) => {
+          const row = byId.get(id) || null;
+          return { id, row, info: row ? characterInfo(row) : null };
+        });
+      }
+      const firstIdOf = (list) => list[0]?.id || null;
+
+      router.get("/participants/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        if (!chat) return reply.status(404).send({ error: "Chat not found" });
+        const session = await getSession(chatId);
+        const meta = chatMetaOf(chat);
+        const inactive = new Set(Array.isArray(meta.inactiveCharacterIds) ? meta.inactiveCharacterIds : []);
+        const list = await participantRows(chatId);
+        const firstId = firstIdOf(list);
+        const personaRow = chat.personaId
+          ? (await runtime.resources.listPersonas().catch(() => [])).find((p) => p.id === chat.personaId) || null
+          : null;
+        const participants = list.map(({ id, info }) => {
+          const frame = session.participants?.[id]?.frame || (id === firstId ? session.frames?.character : null) || null;
+          return {
+            id,
+            name: info?.name || "Character",
+            avatarPath: info?.avatarPath || null,
+            muted: inactive.has(id),
+            hasFrame: Boolean(frame?.filePath),
+            frameAt: frame?.createdAt || null,
+          };
+        });
+        return reply.send({
+          group: list.length > 1,
+          mode: meta.groupChatMode || "merged",
+          order: meta.groupResponseOrder || "sequential",
+          inactiveCharacterIds: [...inactive],
+          participants,
+          persona: personaRow ? personaInfo(personaRow) : null,
+        });
+      });
+
+      // One brief per participant (plus one for the persona). Stored per character id
+      // in session.participants; the first character also updates the legacy brief.
+      router.post("/group/brief/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        if (!chat) return reply.status(404).send({ error: "Chat not found" });
+        const session = await getSession(chatId);
+        const settings = { ...session.settings, ...(req.body?.settings || {}) };
+        const list = await participantRows(chatId);
+        const firstId = firstIdOf(list);
+        const personaRow = chat.personaId
+          ? (await runtime.resources.listPersonas().catch(() => [])).find((p) => p.id === chat.personaId) || null
+          : null;
+        const persona = personaRow ? personaInfo(personaRow) : null;
+        const recent = await recentMessages(chatId);
+        const allMessages = await runtime.persistence.listMessages(chatId).catch(() => []);
+        const firstScene = !allMessages.some((m) => m.role === "assistant");
+        const personaWardrobe = await wardrobeFor(chat.personaId || null, chatId);
+        const pActive = activeOfWardrobe(personaWardrobe);
+        const pText = itemTextOf(personaWardrobe);
+        const personaSeen = session.settings?.yourWardrobeSeenId;
+        const personaPicked = Boolean(pText && pActive && personaSeen && pActive !== personaSeen);
+        const personaOutfit = personaPicked ? pText : String(settings.yourOutfitText || "").trim() || pText;
+        const nextParticipants = { ...(session.participants || {}) };
+        let personaBrief = session.personaBrief || null;
+        const out = {};
+        for (const { id, info } of list) {
+          const state = nextParticipants[id] || {};
+          const wardrobe = await wardrobeFor(id, chatId);
+          const wActive = activeOfWardrobe(wardrobe);
+          const wText = itemTextOf(wardrobe);
+          const seen = state.wardrobeSeenId;
+          const picked = Boolean(wText && wActive && seen && wActive !== seen);
+          const seedOutfit = picked ? wText : String(state.outfit || "").trim() || ((id === firstId && settings.initialOutfit) || "") || wText;
+          const reuseKey = JSON.stringify({
+            recent,
+            seedOutfit,
+            personaOutfit,
+            wActive,
+            mode: settings.framing || "",
+            herCamera: settings.herCamera || "",
+            yourCamera: settings.yourCamera || "",
+            personaBriefMode: settings.personaBriefMode || "",
+            personaBriefNote: settings.personaBriefNote || "",
+          });
+          if (state.brief && state.reuseKey === reuseKey) {
+            out[id] = state.brief;
+            continue;
+          }
+          const brief = await directorBrief(
+            chatId,
+            settings,
+            info,
+            persona,
+            seedOutfit,
+            personaOutfit,
+            state.brief || null,
+          ).catch(() => null);
+          if (!brief) {
+            if (state.brief) out[id] = state.brief;
+            continue;
+          }
+          const cb = { ...(brief.character || {}) };
+          if (picked || (!seen && wText)) cb.outfit = wText;
+          if (firstScene) {
+            if (state.outfit) cb.outfit = state.outfit;
+            if (state.room) cb.room = state.room;
+            if (id === firstId && settings.initialLocation) cb.room = settings.initialLocation;
+            if (id === firstId && settings.initialOutfit) cb.outfit = settings.initialOutfit;
+          }
+          if (!personaBrief) {
+            const pb = { ...(brief.persona || {}) };
+            if (personaPicked || (!personaSeen && pText)) pb.outfit = pText;
+            if (firstScene) {
+              if (String(settings.yourLocation || "").trim()) pb.room = String(settings.yourLocation).trim();
+              if (personaOutfit) pb.outfit = personaOutfit;
+            }
+            personaBrief = pb;
+          }
+          nextParticipants[id] = { ...state, brief: cb, reuseKey, wardrobeSeenId: wActive || state.wardrobeSeenId || "" };
+          out[id] = cb;
+        }
+        const firstBrief = firstId && out[firstId] ? out[firstId] : session.brief?.character || null;
+        await saveSession(chatId, {
+          ...session,
+          participants: nextParticipants,
+          personaBrief,
+          settings: { ...settings, yourWardrobeSeenId: pActive || settings.yourWardrobeSeenId },
+          brief: firstBrief ? { character: firstBrief, persona: personaBrief, generatedAt: new Date().toISOString() } : session.brief,
+          characterName: list[0]?.info?.name || session.characterName,
+          personaName: persona?.name || session.personaName,
+        });
+        return reply.send({
+          briefs: out,
+          personaBrief,
+          participants: list.map((p) => ({ id: p.id, name: p.info?.name || "Character" })),
+        });
+      });
+
+      // Save a frame for one participant ("persona" for the user's own view).
+      router.post("/group/frame/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const { who, base64, width, height, prompt, brief, signature, messageCount } = req.body || {};
+        if (typeof who !== "string" || !who) return reply.status(400).send({ error: "who is required" });
+        if (typeof base64 !== "string" || base64.length > MAX_FRAME_BYTES)
+          return reply.status(400).send({ error: "Invalid frame" });
+        const raw = base64.replace(/^data:[^;]+;base64,/, "");
+        const list = await participantRows(chatId);
+        const firstId = firstIdOf(list);
+        const known = who === "persona" || list.some((p) => p.id === who);
+        if (!known) return reply.status(400).send({ error: "Not a participant of this chat" });
+        const result = await queueFrameSave(chatId, async () => {
+          const filePath = images.save(chatId, raw, "webp");
+          const session = await getSession(chatId);
+          const next = { ...session, participants: { ...(session.participants || {}) } };
+          const prevFrame = who === "persona" ? session.personaFrame || session.frames?.persona : next.participants[who]?.frame || (who === firstId ? session.frames?.character : null);
+          if (prevFrame?.filePath && prevFrame.filePath !== filePath) {
+            try {
+              images.remove(prevFrame.filePath);
+            } catch {
+              /* already gone */
+            }
+          }
+          const frame = {
+            filePath,
+            width: Number(width) || 0,
+            height: Number(height) || 0,
+            prompt: String(prompt || "").slice(0, 8000),
+            brief: brief || null,
+            signature: String(signature || "").slice(0, 4000),
+            messageCount: Number(messageCount) || 0,
+            createdAt: new Date().toISOString(),
+          };
+          const whoBrief = brief || (who === "persona" ? session.personaBrief : next.participants[who]?.brief) || null;
+          frame.brief = whoBrief;
+          let frames = session.frames;
+          if (who === "persona") {
+            next.personaFrame = frame;
+            frames = { ...session.frames, persona: frame };
+          } else {
+            next.participants[who] = { ...(next.participants[who] || {}), frame, brief: whoBrief || next.participants[who]?.brief || null };
+            if (who === firstId) frames = { ...session.frames, character: frame };
+          }
+          await saveSession(chatId, { ...next, frames });
+          return { who, frame, url: `/api/candid/group/frame/${chatId}/${who}` };
+        });
+        return reply.send(result);
+      });
+
+      router.get("/group/frame/:chatId/:who", async (req, reply) => {
+        const { chatId, who } = req.params;
+        const session = await getSession(chatId);
+        const frame = who === "persona" ? session.personaFrame || session.frames?.persona : (session.participants?.[who]?.frame || null);
+        if (!frame?.filePath) return reply.status(404).send({ error: "No frame" });
+        const galleryRoot = resolve(dataDir, "gallery");
+        const target = resolve(galleryRoot, frame.filePath);
+        if (target !== galleryRoot && !target.startsWith(`${galleryRoot}${sep}`)) {
+          return reply.status(404).send({ error: "Not found" });
+        }
+        try {
+          const bytes = await readFile(target);
+          return reply.type("image/webp").header("Cache-Control", "no-store").send(bytes);
+        } catch {
+          return reply.status(404).send({ error: "Not found" });
+        }
+      });
+
+      // Muting goes through the chat's own metadata, and the prior list is kept so
+      // hang-up (or a crashed call) can put the chat back exactly as it was.
+      const canPatchMeta = () => typeof runtime.persistence.patchChatMetadata === "function";
+      router.post("/group/mute/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        if (!chat) return reply.status(404).send({ error: "Chat not found" });
+        if (!canPatchMeta()) return reply.status(501).send({ error: "Engine cannot patch chat metadata" });
+        const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+        const session = await getSession(chatId);
+        const restore = session.inactiveRestore === null || session.inactiveRestore === undefined ? (chatMetaOf(chat).inactiveCharacterIds || []) : session.inactiveRestore;
+        const valid = new Set(chat.characterIds || []);
+        let nextInactive = [];
+        await runtime.persistence.patchChatMetadata(chatId, (meta) => {
+          const current = Array.isArray(meta.inactiveCharacterIds) ? meta.inactiveCharacterIds : [];
+          nextInactive = [...new Set([...current, ...ids])].filter((id) => valid.has(id));
+          return { inactiveCharacterIds: nextInactive };
+        });
+        if (session.inactiveRestore === null || session.inactiveRestore === undefined) {
+          await saveSession(chatId, { ...session, inactiveRestore: restore });
+        }
+        return reply.send({ inactiveCharacterIds: nextInactive });
+      });
+
+      router.post("/group/unmute/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        if (!chat) return reply.status(404).send({ error: "Chat not found" });
+        if (!canPatchMeta()) return reply.status(501).send({ error: "Engine cannot patch chat metadata" });
+        const ids = new Set(Array.isArray(req.body?.ids) ? req.body.ids.map(String) : []);
+        let nextInactive = [];
+        await runtime.persistence.patchChatMetadata(chatId, (meta) => {
+          const current = Array.isArray(meta.inactiveCharacterIds) ? meta.inactiveCharacterIds : [];
+          nextInactive = current.filter((id) => !ids.has(id));
+          return { inactiveCharacterIds: nextInactive };
+        });
+        return reply.send({ inactiveCharacterIds: nextInactive });
+      });
+
+      router.post("/group/restore/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        if (!canPatchMeta()) return reply.status(501).send({ error: "Engine cannot patch chat metadata" });
+        const session = await getSession(chatId);
+        if (session.inactiveRestore === null || session.inactiveRestore === undefined) {
+          return reply.send({ restored: false });
+        }
+        const restore = Array.isArray(session.inactiveRestore) ? session.inactiveRestore : [];
+        await runtime.persistence.patchChatMetadata(chatId, { inactiveCharacterIds: restore });
+        await saveSession(chatId, { ...session, inactiveRestore: null });
+        return reply.send({ restored: true, inactiveCharacterIds: restore });
+      });
+
     },
     { prefix: "/api/candid" },
   );
@@ -717,5 +1010,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.129" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.130" };
 }
