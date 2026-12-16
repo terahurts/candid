@@ -803,6 +803,9 @@ export async function activate(context) {
         const nextParticipants = { ...(session.participants || {}) };
         let personaBrief = session.personaBrief || null;
         const out = {};
+        // The shared initial boxes are the one-to-one settings; for a group the
+        // starting state is each character's own brief or wardrobe only.
+        const directorSettings = { ...settings, initialLocation: "", initialOutfit: "" };
         for (const { id, info } of list) {
           const state = nextParticipants[id] || {};
           const storedBrief = state.brief && typeof state.brief === "object" && state.brief.character && !state.brief.outfit ? state.brief.character : state.brief;
@@ -811,7 +814,7 @@ export async function activate(context) {
           const wText = itemTextOf(wardrobe);
           const seen = state.wardrobeSeenId;
           const picked = Boolean(wText && wActive && seen && wActive !== seen);
-          const seedOutfit = picked ? wText : String(state.outfit || "").trim() || ((id === firstId && settings.initialOutfit) || "") || wText;
+          const seedOutfit = picked ? wText : String(state.outfit || "").trim() || storedBrief?.outfit || wText;
           const reuseKey = JSON.stringify({
             recent,
             seedOutfit,
@@ -829,7 +832,7 @@ export async function activate(context) {
           }
           const brief = await directorBrief(
             chatId,
-            settings,
+            directorSettings,
             info,
             persona,
             seedOutfit,
@@ -845,8 +848,6 @@ export async function activate(context) {
           if (firstScene) {
             if (state.outfit) cb.outfit = state.outfit;
             if (state.room) cb.room = state.room;
-            if (id === firstId && settings.initialLocation) cb.room = settings.initialLocation;
-            if (id === firstId && settings.initialOutfit) cb.outfit = settings.initialOutfit;
           }
           if (!personaBrief) {
             const pb = { ...(brief.persona || {}) };
@@ -1048,5 +1049,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.135" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.136" };
 }

@@ -1827,8 +1827,10 @@ class CandidElement extends HTMLElement {
       framing: $("framing", this._overlay).value,
       customFraming: $("custom-framing", this._overlay).value.trim(),
       lookText: $("look", this._overlay).value.trim(),
-      initialLocation: $("initial-location", this._overlay).value.trim(),
-      initialOutfit: $("initial-outfit", this._overlay).value.trim(),
+      // In a group the boxes show the focused character's own state; they are
+      // saved per character and must not leak into the shared one-to-one settings.
+      initialLocation: this.isGroup() ? s.initialLocation || "" : $("initial-location", this._overlay).value.trim(),
+      initialOutfit: this.isGroup() ? s.initialOutfit || "" : $("initial-outfit", this._overlay).value.trim(),
       yourLocation: $("your-location", this._overlay).value.trim(),
       yourOutfitText: $("your-outfit-text", this._overlay).value.trim(),
       herFreshPrompt: !!$("her-fresh", this._overlay).checked,
