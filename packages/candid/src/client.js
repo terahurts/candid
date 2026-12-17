@@ -940,7 +940,6 @@ class CandidElement extends HTMLElement {
   }
 
   async open() {
-    window.__candid = this;
     this.showLauncher(false);
     this.hideCallBanner();
     // Opening the call IS the start of a call: the context must say so, or a
@@ -953,7 +952,8 @@ class CandidElement extends HTMLElement {
       try {
         const prior = await api(`/api/candid/context/${encodeURIComponent(openChatId)}`);
         if (prior?.session) this.state.session = { ...(this.state.session || {}), ...prior.session };
-        if (this._callJoined === undefined) this._callJoined = !!prior?.session?.active;
+        // Unconditional: the server's active flag before this open is the truth.
+        this._callJoined = !!prior?.session?.active;
       } catch {
         /* fall through to the build-time load */
       }
