@@ -139,7 +139,7 @@ export async function activate(context) {
   function characterInfo(row) {
     const data = typeof row?.data === "string" ? JSON.parse(row.data) : row?.data || {};
     const ext = data.extensions || {};
-    const name = data.name || row?.name || "She";
+    const name = data.name || row?.name || "Character";
     const strip = (text) => {
       const cleaned = String(text || "").replace(/\s+/g, " ").trim();
       if (!cleaned) return "";
@@ -322,7 +322,7 @@ export async function activate(context) {
         const { character } = await chatPeople(chatId).catch(() => ({ character: null }));
         return reply.send({
           callRequest: fresh ? request : null,
-          name: (character ? characterInfo(character).name : "") || session.characterName || "She",
+          name: (character ? characterInfo(character).name : "") || session.characterName || "Character",
         });
       });
 
@@ -354,7 +354,7 @@ export async function activate(context) {
         return reply.send({ text });
       });
 
-      // One short turn that reads her actual reply and says whether she agreed.
+      // One short turn that reads the character's actual reply and says whether they agreed.
       // The settings boxes are the visible state: editing one writes it into the brief
       // so the next frame and the tracker both start from the correction.
       router.post("/state/:chatId", async (req, reply) => {
@@ -417,7 +417,7 @@ export async function activate(context) {
       router.post("/consent/:chatId", async (req, reply) => {
         const { chatId } = req.params;
         const session = await getSession(chatId);
-        // If she is the one who asked for the call, the click IS the answer.
+        // If the character asked for the call, the click IS the answer.
         const asked = session.pendingCallRequest;
         if (asked && Date.now() - Number(asked.at || 0) < 5 * 60_000) {
           await saveSession(chatId, { ...session, pendingCallRequest: null });
@@ -1014,7 +1014,7 @@ export async function activate(context) {
         return reply.send({ inactiveCharacterIds: nextInactive });
       });
 
-      // A group call needs individual replies so each character answers when her
+      // A group call needs individual replies so each character answers when their
       // frame lands; the chat's own mode is remembered and put back on hang-up.
       // Per-character starting settings for a group call: Image (reference), Appearance
       // and the tracked location/outfit/position text. Kept per participant.
@@ -1123,7 +1123,7 @@ export async function activate(context) {
     commandType: "video_frame",
     tags: ["video_frame"],
     description:
-      "Perform a physical action on your own camera: wrap the action in equals signs and it is shown in a new picture, for example =she pushes her chair back and stands=. Use it when what you are doing matters more than what you are saying. Only ever describe your own action, never the other person's, and never mention the command or its tags.",
+      "Perform a physical action on your own camera: wrap the action in equals signs and it is shown in a new picture, for example =they push their chair back and stand=. Use it when what you are doing matters more than what you are saying. Only ever describe your own action, never the other person's, and never mention the command or its tags.",
     async handler({ chatId }) {
       const session = await getSession(chatId);
       await saveSession(chatId, { ...session, pendingFrameRequest: true });
@@ -1138,5 +1138,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.150" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.151" };
 }

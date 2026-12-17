@@ -501,7 +501,7 @@ class CandidElement extends HTMLElement {
       const content = String(message.content ?? "");
       const role = message.role || "system";
       if (role === "user" || role === "assistant") {
-        const speaker = role === "user" ? this.state.context?.persona?.name || "You" : this.state.context?.character?.name || "Her";
+        const speaker = role === "user" ? this.state.context?.persona?.name || "You" : this.state.context?.character?.name || "Character";
         history.push(`${speaker}: ${content}`);
         continue;
       }
@@ -683,7 +683,7 @@ class CandidElement extends HTMLElement {
       button.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12M8 3v3a4 4 0 0 0 8 0V3M8 21v-3a4 4 0 0 1 8 0v3"/></svg>';
       button.style.color = "#fbbf24";
-      button.title = "Waiting for her answer";
+      button.title = "Waiting for their answer";
       button.setAttribute("aria-label", button.title);
       return;
     }
@@ -841,7 +841,7 @@ class CandidElement extends HTMLElement {
       if (this._overlay && this._overlay.style.display === "block") return;
       try {
         const res = await api(`/api/candid/pending/${encodeURIComponent(this._props.chatId)}`);
-        if (res?.callRequest) this.showCallBanner(res.name || "She");
+        if (res?.callRequest) this.showCallBanner(res.name || "Character");
         else this.hideCallBanner();
       } catch {
         /* offline: try again next tick */
@@ -1214,23 +1214,23 @@ class CandidElement extends HTMLElement {
       </style>
       <div class="top">
         <div class="who"><span class="live">&#9679; LIVE</span><span id="title">Candid</span><span class="sub" id="subtitle"></span></div>
-        <div class="actions"><button class="icon" id="screenshot" title="Save her frame to the gallery" aria-label="Save her frame to the gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"></path><circle cx="12" cy="13" r="3"></circle></svg></button><button class="icon" id="settings">Settings</button><button class="icon" id="reset">Reset</button><button class="icon danger" id="hangup" title="Hang up" aria-label="Hang up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="2" x2="22" y1="2" y2="22"></line></svg></button><button class="icon" id="close">&#215;</button></div>
+        <div class="actions"><button class="icon" id="screenshot" title="Save their frame to the gallery" aria-label="Save their frame to the gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"></path><circle cx="12" cy="13" r="3"></circle></svg></button><button class="icon" id="settings">Settings</button><button class="icon" id="reset">Reset</button><button class="icon danger" id="hangup" title="Hang up" aria-label="Hang up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="2" x2="22" y1="2" y2="22"></line></svg></button><button class="icon" id="close">&#215;</button></div>
       </div>
       <div class="main">
         <section class="video">
           <div class="frame-box" id="frame-box"><img id="char-img" alt="" /></div>
-          <div class="frame-handle" id="frame-handle" title="Drag to resize her frame. Double-click to reset."></div>
+          <div class="frame-handle" id="frame-handle" title="Drag to resize their frame. Double-click to reset."></div>
           <div class="empty" id="char-empty">Connecting camera...</div>
           <div class="pip"><img id="user-img" alt="" /><div class="empty" id="user-empty">You</div></div>
           <div class="group-strip" id="group-strip"></div>
           <div class="rails">
             <div class="rail" id="rail-char">
-              <div class="rail-title">Her camera</div>
+              <div class="rail-title">Their camera</div>
               <select id="her-camera"><option value="laptop">Laptop webcam</option><option value="phone-propped-v">Phone, propped upright</option><option value="phone-propped-h">Phone, propped sideways</option><option value="phone-handheld">Phone, handheld</option></select>
               <select id="framing"><option value="auto">Auto framing</option><option value="face">Face</option><option value="bust">Bust</option><option value="waist">Waist</option><option value="full">Full body</option><option value="custom">Custom</option></select>
               <label class="field" id="custom-wrap" style="display:none"><input id="custom-framing" maxlength="300" placeholder="e.g. below the waist" /></label>
-              <label class="check" title="Clear her prompt and build a new one before every draw"><input type="checkbox" id="her-fresh" /> New prompt each draw</label>
-              <div class="rail-row"><button id="refresh-char" title="Refresh her frame">Her</button><button id="prompt-open" title="Edit her image prompt">Prompt</button></div>
+              <label class="check" title="Clear their prompt and build a new one before every draw"><input type="checkbox" id="her-fresh" /> New prompt each draw</label>
+              <div class="rail-row"><button id="refresh-char" title="Refresh their frame">Them</button><button id="prompt-open" title="Edit their image prompt">Prompt</button></div>
             </div>
             <div class="rail" id="rail-you">
               <div class="rail-title">Your camera</div>
@@ -1242,11 +1242,11 @@ class CandidElement extends HTMLElement {
             </div>
           </div>
           <div class="wardrobe-panel" id="wardrobe-panel">
-            <label><span>Her location</span><input data-state="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" /></label>
-            <label><span>Her outfit</span><input data-state="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
+            <label><span>Their location</span><input data-state="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" /></label>
+            <label><span>Their outfit</span><input data-state="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
             <label><span>Your location</span><input data-state="your-location" maxlength="200" placeholder="e.g. a dark study with the monitor glowing" /></label>
             <label><span>Your outfit</span><input data-state="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
-            <label><span>Her position</span><input data-state="her-pose" maxlength="200" placeholder="e.g. sitting on the edge of the bed" /></label>
+            <label><span>Their position</span><input data-state="her-pose" maxlength="200" placeholder="e.g. sitting on the edge of the bed" /></label>
             <label><span>Your position</span><input data-state="your-pose" maxlength="200" placeholder="e.g. sitting at the desk" /></label>
             <button type="button" class="ghost" id="wardrobe-clear" title="Clear every location, outfit and position box for both sides">Clear text fields</button>
           </div>
@@ -1282,7 +1282,7 @@ class CandidElement extends HTMLElement {
           <p class="setup-sub">Camera, framing, outfit and your look. Stored for this chat, never written to a card.</p>
           <div class="grid">
             <section class="col">
-              <h3>Her side</h3>
+              <h3>Character side</h3>
               <label class="field" id="setup-char-wrap" style="display:none">Character
                 <select id="setup-char"></select>
               </label>
@@ -1292,13 +1292,13 @@ class CandidElement extends HTMLElement {
               <label class="field">Appearance
                 <select id="her-appearance"><option value="auto">Auto (override, else appearance)</option><option value="override">Override</option><option value="base">Appearance</option><option value="off">Off</option></select>
               </label>
-              <label class="field">Her location
+              <label class="field">Their location
                 <input id="initial-location" data-state="initial-location" maxlength="200" placeholder="e.g. a bright hotel room in Lisbon" />
               </label>
-              <label class="field">Her outfit
+              <label class="field">Their outfit
                 <input id="initial-outfit" data-state="initial-outfit" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" />
               </label>
-              <label class="field">Her position
+              <label class="field">Their position
                 <input id="her-pose" data-state="her-pose" maxlength="200" placeholder="e.g. sitting on the edge of the bed" />
               </label>
               <label class="field">Chat panel
@@ -1351,8 +1351,8 @@ class CandidElement extends HTMLElement {
                 <select id="style-profile"><option value="photorealistic">Photorealistic</option></select>
               </label>
               <label class="check"><input type="checkbox" id="remember" checked /> Remember for this chat</label>
-              <label class="check"><input type="checkbox" id="ask-accept" /> Let her decide whether to take your calls</label>
-              <p class="hint">She answers before the call opens, and a decline costs no renders. Skipped when she asked for the call herself.</p>
+              <label class="check"><input type="checkbox" id="ask-accept" /> Let them decide whether to take your calls</label>
+              <p class="hint">They answer before the call opens, and a decline costs no renders. Skipped when they asked for the call themselves.</p>
               <label class="check"><input type="checkbox" id="agent-on" checked /> Candid on this chat</label>
               <p class="hint">Turn this off to remove Candid from the chat's agents. The call closes and the launcher hides; add it again from the Agents panel.</p>
               <p class="hint">Auto uses the wardrobe default, then the first item. No outfit uses the card as written.</p>
@@ -1367,9 +1367,9 @@ class CandidElement extends HTMLElement {
       </div>
       <div class="preview" id="preview-panel"><div class="preview-card">
         <h2>Image prompt</h2>
-        <label class="prompt-label">Her prompt</label>
+        <label class="prompt-label">Their prompt</label>
         <textarea id="prompt-char" rows="7"></textarea>
-        <label class="prompt-label">Her negative</label>
+        <label class="prompt-label">Their negative</label>
         <input id="prompt-char-neg" type="text" />
         <label class="prompt-label">Your prompt</label>
         <textarea id="prompt-user" rows="5"></textarea>
@@ -1475,7 +1475,7 @@ class CandidElement extends HTMLElement {
 
   bind() {
     // Only the red hang-up ends a call. Closing drops back to the chat with the
-    // call still live, so her context keeps the camera on.
+    // call still live, so the character's context keeps the camera on.
     $("close", this._overlay).addEventListener("click", () => {
       this._overlay.style.display = "none";
       this.showLauncher(true);
@@ -1631,7 +1631,7 @@ class CandidElement extends HTMLElement {
     $("refresh-char", this._overlay).addEventListener("click", () => this.refresh("char"));
     $("refresh-user", this._overlay).addEventListener("click", () => this.refresh("user"));
     $("refresh-cancel", this._overlay).addEventListener("click", () => this.cancel());
-    // Her side: everything about her camera lives beside her frame.
+    // Character side: everything about their camera lives beside their frame.
     $("her-camera", this._overlay).addEventListener("change", async (event) => {
       this.state.settings = { ...this.state.settings, herCamera: event.target.value };
       $("subtitle", this._overlay).textContent = this.cameraLabel(this.state.settings.herCamera);
@@ -1915,7 +1915,7 @@ class CandidElement extends HTMLElement {
     const every = Number(this.state.settings?.refreshEvery) || 0;
     if (every <= 0) return "Manual refresh only";
     const left = every - this.cadenceGap();
-    if (left <= 0) return "Next frame on her next reply";
+    if (left <= 0) return "Next frame on their next reply";
     return `Next frame in ${left} repl${left === 1 ? "y" : "ies"}`;
   }
 
@@ -2218,7 +2218,7 @@ class CandidElement extends HTMLElement {
       name.textContent =
         message.role === "user"
           ? this.state.context?.persona?.name || "You"
-          : speaker?.name || this.state.context?.character?.name || "Her";
+          : speaker?.name || this.state.context?.character?.name || "Character";
       let time = null;
       const stamp = message.createdAt || message.created_at || message.timestamp || message.at || null;
       if (stamp) {
@@ -2343,7 +2343,7 @@ class CandidElement extends HTMLElement {
     if (isAssistant && isLastAssistant) {
       actions.append(makeIcon("refresh-cw", "Regenerate reply", () => this.swipeMessage(message.id)));
     }
-    // ME puts the peek control under each of her replies; here it opens the same prompt as sent.
+    // ME puts the peek control under each character reply; here it opens the same prompt as sent.
     if (isAssistant) {
       actions.append(makeIcon("eye", "Peek at the prompt behind this reply", () => this.peekPrompt(message.id)));
     }
@@ -2598,7 +2598,7 @@ class CandidElement extends HTMLElement {
         chatId: this.state.chatId,
         userMessage: outgoing,
         streaming: true,
-        // A live call means she is present, so skip the "busy at work" presence delay.
+        // A live call means the character is present, so skip the "busy at work" presence delay.
         skipPresenceDelay: true,
       };
       // The chat picker overrides the chat's own connection for replies.
@@ -2654,7 +2654,7 @@ class CandidElement extends HTMLElement {
               this.setStatus("Receiving reply...");
             } else if (event.type === "delayed") {
               const seconds = Math.max(1, Math.round((event.data?.delayMs || 0) / 1000));
-              this.setStatus(`She is on her way... ${seconds}s`);
+              this.setStatus(`They are on their way... ${seconds}s`);
             } else if (event.type === "error") {
               this.setStatus("Error: " + String(event.data || "").slice(0, 180));
             }
@@ -2696,7 +2696,7 @@ class CandidElement extends HTMLElement {
         transcript.appendChild(typing);
         transcript.scrollTop = transcript.scrollHeight;
       }
-      this.setStatus("She is writing...");
+      this.setStatus("They are writing...");
     } else if (typing) {
       typing.remove();
     }
@@ -2704,7 +2704,7 @@ class CandidElement extends HTMLElement {
 
   /** The Engine keeps a turn running after a stream drops; wait for the saved reply instead of resending. */
   async recoverReply() {
-    this.setStatus("She is still replying. Waiting...");
+    this.setStatus("They are still replying. Waiting...");
     for (let attempt = 0; attempt < 160; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       if (!this.state.streaming) return;
@@ -2748,7 +2748,7 @@ class CandidElement extends HTMLElement {
         body: "{}",
       });
       if (!result?.pending) return;
-      this.setStatus("She asked for a new frame...");
+      this.setStatus("They asked for a new frame...");
       if (!this.state.setupOpen) await this.refresh("char");
     } catch {
       /* the call keeps working if the check fails */
@@ -2757,7 +2757,7 @@ class CandidElement extends HTMLElement {
 
   async screenshot() {
     if (!this.state.chatId) return;
-    this.setStatus("Saving her frame...");
+    this.setStatus("Saving their frame...");
     try {
       await api(`/api/candid/screenshot/${encodeURIComponent(this.state.chatId)}`, {
         method: "POST",
@@ -2899,8 +2899,8 @@ class CandidElement extends HTMLElement {
     }
   }
 
-  /** Join a group call: every character stays muted until her frame lands, then
-   *  she is unmuted and asked for a greeting, one at a time, active first. */
+  /** Join a group call: every character stays muted until their frame lands, then
+   *  they are unmuted and asked for a greeting, one at a time, active first. */
   async joinGroupCall() {
     if (!this.isGroup() || this._joining) return;
     this._joining = true;
@@ -2920,7 +2920,7 @@ class CandidElement extends HTMLElement {
         proceed = await this.confirmDialog({
           title: "Switch this chat to individual replies?",
           message:
-            "Group calls ask each character for her own reply as her camera comes on, which needs individual reply mode. The chat will be switched to individual for the call and put back on hang-up.",
+            "Group calls ask each character for their own reply as their camera comes on, which needs individual reply mode. The chat will be switched to individual for the call and put back on hang-up.",
           confirmLabel: "Switch and start",
         });
         if (proceed) {
@@ -3142,7 +3142,7 @@ class CandidElement extends HTMLElement {
       } catch {
         /* the image prompt still works without a director brief */
       }
-      // Her view changes with the conversation; yours only changes when the chat
+      // Their view changes with the conversation; yours only changes when the chat
       // gives you something to do or your own look/camera changes.
       if (doUser && which === "both" && !this.personaNeedsRedraw()) doUser = false;
       const jobs = [];
@@ -3265,7 +3265,7 @@ class CandidElement extends HTMLElement {
     });
   }
 
-  /** Opening or resuming a call, with her say-so first when the chat asks for it. */
+  /** Opening or resuming a call, with the character's say-so first when the chat asks for it. */
   async launcherAction() {
     const chatId = this.state?.chatId || this._props?.chatId;
     if (!chatId) return this.open();
@@ -3300,7 +3300,7 @@ class CandidElement extends HTMLElement {
         }
       }
       if (!accept) {
-        this.showNote("She is not picking up. Her reply is in the chat.", "Call not taken");
+        this.showNote("They are not picking up. Their reply is in the chat.", "Call not taken");
         return;
       }
       return this.open();
@@ -3381,7 +3381,7 @@ class CandidElement extends HTMLElement {
     }
   }
 
-  /** Right-click the launcher: the quick switch for her say-so. */
+  /** Right-click the launcher: the quick switch for the character's say-so. */
   showLauncherMenu() {
     this._launcherMenu?.remove();
     const button = this._launcherButton;
@@ -3417,7 +3417,7 @@ class CandidElement extends HTMLElement {
       return b;
     };
     menu.appendChild(
-      item("Ask her first", async () => {
+      item("Ask them first", async () => {
         // Cold start: nothing has been built yet, so there is no chatId, no
         // session and no settings to toggle. Build first, quietly.
         if (!this._overlay) await this.buildOverlay().catch(() => {});
@@ -3425,7 +3425,7 @@ class CandidElement extends HTMLElement {
         this.state.settings = { ...this.state.settings, askToAccept: !this.state.settings.askToAccept };
         if (this._overlay) this.fillForm();
         await this.saveSettings();
-        this.setStatus(this.state.settings.askToAccept ? "She decides whether to take the call." : "Calls connect straight away.");
+        this.setStatus(this.state.settings.askToAccept ? "They decide whether to take the call." : "Calls connect straight away.");
       }, !!this.state?.settings?.askToAccept),
     );
     menu.appendChild(
@@ -3742,16 +3742,19 @@ class CandidElement extends HTMLElement {
       const count = list.filter((m) => m.role === "assistant").length;
       const seen = Number(this.state.lastAssistantCount) || 0;
       if (count <= seen) return;
-      const fresh = list.filter((m) => m.role === "assistant").slice(seen);
-      const ids = [...new Set(fresh.map((m) => m.characterId).filter((id) => id && this.participant(id)))];
       this.state.messages = list;
       this.renderMessages();
       HOST?.queryClient?.invalidateQueries?.({ queryKey: ["chats", "messages", this.state.chatId] });
-      if (!ids.length) {
-        this.state.lastAssistantCount = count;
-        return;
-      }
-      await this.redrawSpeakers(ids);
+      const every = Number(this.state.settings.refreshEvery) || 0;
+      // Manual refresh only: new replies update the transcript, never the frames.
+      if (every <= 0) return;
+      const drawn = Math.max(
+        Number(this.state.frames?.character?.messageCount) || 0,
+        Number(this.state.frames?.persona?.messageCount) || 0,
+        Number(this.state.lastAssistantCount) || 0,
+      );
+      if (count - drawn < every) return;
+      await this.redrawSpeakers([this.state.activeId]);
     } catch {
       /* the watcher retries on the next tick */
     }
@@ -3839,7 +3842,7 @@ class CandidElement extends HTMLElement {
       img.removeAttribute("src");
       box.classList.remove("ready");
       empty.style.display = "";
-      empty.textContent = `${p?.name || "She"} is joining the video chat…`;
+      empty.textContent = `${p?.name || "Character"} is joining the video chat…`;
     }
   }
 
@@ -4236,7 +4239,7 @@ class CandidElement extends HTMLElement {
     const edited = Object.values(overrides).some((value) => String(value || "").trim());
     $("prompt-meta", this._overlay).textContent =
       size.width + "x" + size.height +
-      " · her reference " + this.state.settings.herRef +
+      " · their reference " + this.state.settings.herRef +
       " · your reference " + this.state.settings.yourRef +
       " · style " + this.state.settings.styleProfileId +
       (edited ? " · edited for this chat" : "");

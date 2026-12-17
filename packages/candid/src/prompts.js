@@ -109,7 +109,7 @@ export const characterPrompt = (info, settings, outfit, item, allowGuess, styleT
     return [
       style,
       appearanceLine,
-      `Wide full-body shot. ${info.name} is standing in the bedroom, her whole body from the top of her hair to her bare feet is inside the frame, bare feet on the floor visible at the bottom with clear space below them, head at the top with clear space above it. She is small in the frame, with the bed and room around her, ${wideCamera}.`,
+      `Wide full-body shot. ${info.name} is standing in the bedroom, their whole body from the top of their head to their bare feet is inside the frame, bare feet on the floor visible at the bottom with clear space below them, head at the top with clear space above it. They are small in the frame, with the bed and room around them, ${wideCamera}.`,
       sceneLine(brief),
       settings.herPoseText ? `Position: ${clean(settings.herPoseText)}.` : "",
       outfitLine,
@@ -164,7 +164,7 @@ export const directorPrompt = (context) => [
   {
     role: "system",
     content:
-      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks her to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam. Describe the scene at the chat's own content level; never censor it, never soften it, and never add clothing the messages do not have. The room and outfit fields are the current state of each side, not an echo of the request: carry them over from the previous brief unless the messages describe a change of clothes or a change of place, and when they do describe one, apply exactly that change to the previous outfit and nothing more. The pose and expression may change every turn, the clothing may only change on evidence. Never name a camera, phone, laptop, monitor or any device in these fields: say what the person is doing, not what is filming her. Every field must be filled: if the messages give nothing for a field, invent something plain and everyday that fits the person.",
+      "You are directing a one-to-one video call. Reply with JSON only, no prose. The shape is {\"character\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"},\"persona\":{\"room\":\"\",\"outfit\":\"\",\"pose\":\"\",\"expression\":\"\"}}. The brief is the current camera view, not the card. The character and persona are already described; say what is happening now. The pose field must show what the character is doing at this exact moment: if the latest message asks them to wave, turn, sit, stand, undress or move, the pose must already show that action, not the request. Base the pose on the latest user message and the character's reply to it; an older instruction stops applying once a newer one replaces it. The persona is the user on their own camera: give them their own room, outfit, pose and expression, never copied from the character. Unless the messages say otherwise, the user is sitting at a desk facing their webcam. Describe the scene at the chat's own content level; never censor it, never soften it, and never add clothing the messages do not have. The room and outfit fields are the current state of each side, not an echo of the request: carry them over from the previous brief unless the messages describe a change of clothes or a change of place, and when they do describe one, apply exactly that change to the previous outfit and nothing more. The pose and expression may change every turn, the clothing may only change on evidence. Never name a camera, phone, laptop, monitor or any device in these fields: say what the person is doing, not what is filming them. Every field must be filled: if the messages give nothing for a field, invent something plain and everyday that fits the person.",
   },
   {
     role: "user",
@@ -175,13 +175,13 @@ export const directorPrompt = (context) => [
       context.characterOutfit ? `Character outfit: ${context.characterOutfit}.` : "Character outfit: the wardrobe is empty, choose one.",
       context.personaOutfit ? `Persona outfit: ${context.personaOutfit}.` : "Persona outfit: the wardrobe is empty, choose one.",
       context.personaNote ? `The user says about their own camera: ${clean(context.personaNote)}` : "",
-      context.characterPose ? `Where the character is and what she is doing: ${clean(context.characterPose)}.` : "",
+      context.characterPose ? `Where the character is and what they are doing: ${clean(context.characterPose)}.` : "",
       context.personaPose ? `Where the user is and what they are doing: ${clean(context.personaPose)}.` : "",
       context.previousOutfits
         ? `Previous brief, keep these outfits and rooms unless the messages change them: ${clean(context.previousOutfits)}`
         : "",
       context.initialLocation ? `The call opens in: ${clean(context.initialLocation)}.` : "",
-      context.initialOutfit ? `She starts the call wearing: ${clean(context.initialOutfit)}.` : "",
+      context.initialOutfit ? `They start the call wearing: ${clean(context.initialOutfit)}.` : "",
       "Recent messages (oldest first; the last ones are the current scene):",
       context.recent || "(none yet)",
       "Describe both camera views. Outfits must match the supplied outfits when given, and the persona never wears the character's outfit. Keep each field short.",
