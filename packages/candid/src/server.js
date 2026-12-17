@@ -1138,5 +1138,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.149" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.150" };
 }

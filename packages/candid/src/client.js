@@ -2950,9 +2950,15 @@ class CandidElement extends HTMLElement {
     this.state.busy = true;
     $("refresh-cancel", this._overlay).style.display = "";
     try {
+      // Start from the chat's own mute list, then mute everyone except the active character.
+      await api(`/api/candid/group/restore/${chatId}`, { method: "POST", body: "{}" }).catch(() => null);
       await api(`/api/candid/group/mute/${chatId}`, {
         method: "POST",
         body: JSON.stringify({ ids: others }),
+      }).catch(() => null);
+      await api(`/api/candid/group/unmute/${chatId}`, {
+        method: "POST",
+        body: JSON.stringify({ ids: [this.state.activeId] }),
       }).catch(() => null);
       for (const p of this.state.group.participants) p.muted = others.includes(p.id);
       this.renderGroup();
