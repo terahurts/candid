@@ -940,6 +940,7 @@ class CandidElement extends HTMLElement {
   }
 
   async open() {
+    window.__candid = this;
     this.showLauncher(false);
     this.hideCallBanner();
     // Opening the call IS the start of a call: the context must say so, or a
