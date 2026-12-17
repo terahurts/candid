@@ -951,9 +951,10 @@ class CandidElement extends HTMLElement {
     if (openChatId) {
       try {
         const prior = await api(`/api/candid/context/${encodeURIComponent(openChatId)}`);
-        if (prior?.session) this.state.session = { ...(this.state.session || {}), ...prior.session };
-        // Unconditional: the server's active flag before this open is the truth.
+        // Read only: on a fresh mount this.state does not exist yet, and throwing
+        // here used to leave the joined flag to be set from the now-active session.
         this._callJoined = !!prior?.session?.active;
+        if (this.state && prior?.session) this.state.session = { ...(this.state.session || {}), ...prior.session };
       } catch {
         /* fall through to the build-time load */
       }
