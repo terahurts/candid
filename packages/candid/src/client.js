@@ -2848,6 +2848,7 @@ class CandidElement extends HTMLElement {
    *  the user get a fresh frame; nobody is muted, unmuted or asked to reply. */
   async refreshGroupAll() {
     if (!this.isGroup() || this.state.busy || this._joining) return;
+    await this.flushStateEdits();
     const data = this.state.context;
     if (!data?.imageConnectionId) {
       this.setStatus("No image model set for this chat.");
@@ -3063,6 +3064,9 @@ class CandidElement extends HTMLElement {
 
   async refreshGroup(which) {
     if (this.state.busy) return;
+    // A blur/change handler may still be on its way when the button is clicked:
+    // save any pending box edits first so the new brief starts from them.
+    await this.flushStateEdits();
     const data = this.state.context;
     if (!data?.imageConnectionId) {
       this.setStatus("No image model set for this chat.");
@@ -3116,6 +3120,7 @@ class CandidElement extends HTMLElement {
   async refresh(which) {
     if (this.state.busy) return;
     if (this.isGroup()) return this.refreshGroup(which);
+    await this.flushStateEdits();
     const data = this.state.context;
     if (!data?.imageConnectionId) {
       this.setStatus("No image model set for this chat.");
@@ -4072,6 +4077,13 @@ class CandidElement extends HTMLElement {
     set("your-outfit-text", brief.persona?.outfit || "");
     set("her-pose", this.isGroup() ? brief.character?.pose || "" : this.state.settings?.herPoseText || "");
     set("your-pose", this.state.settings?.yourPoseText || "");
+  }
+
+  /** Push any box whose text differs from the stored brief, for both sides. */
+  async flushStateEdits() {
+    if (!this._overlay) return;
+    await this.pushTrackedState("character").catch(() => null);
+    await this.pushTrackedState("user").catch(() => null);
   }
 
   /** A hand edit is the new state, not a pin: the tracker carries on from it. */

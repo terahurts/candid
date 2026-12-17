@@ -815,11 +815,12 @@ export async function activate(context) {
         const pText = itemTextOf(personaWardrobe);
         const personaSeen = session.settings?.yourWardrobeSeenId;
         const personaPicked = Boolean(pText && pActive && personaSeen && pActive !== personaSeen);
+        // A stored edit is the truth; the shared box in settings can be stale.
         const personaOutfit =
           personaPicked
             ? pText
-            : String(settings.yourOutfitText || "").trim() ||
-              String(session.personaBrief?.outfit || session.brief?.persona?.outfit || "").trim() ||
+            : String(session.personaBrief?.outfit || session.brief?.persona?.outfit || "").trim() ||
+              String(settings.yourOutfitText || "").trim() ||
               pText;
         const nextParticipants = { ...(session.participants || {}) };
         let personaBrief = session.personaBrief || session.brief?.persona || null;
@@ -1138,5 +1139,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.151" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.152" };
 }
