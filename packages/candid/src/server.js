@@ -416,9 +416,24 @@ export async function activate(context) {
         }
         if (!session.brief) return reply.send({ brief: null });
         const next = { ...session.brief, [side]: { ...(session.brief[side] || {}) } };
-        if (typeof req.body?.outfit === "string") next[side].outfit = req.body.outfit.trim();
-        if (typeof req.body?.location === "string") next[side].room = req.body.location.trim();
-        const patch = { ...session, brief: next, briefReuseKey: null };
+        const nextSettings = { ...(session.settings || {}) };
+        const editedOutfit = typeof req.body?.outfit === "string" ? req.body.outfit.trim() : null;
+        const editedLocation = typeof req.body?.location === "string" ? req.body.location.trim() : null;
+        const editedPose = typeof req.body?.pose === "string" ? req.body.pose.trim() : null;
+        if (editedOutfit !== null) next[side].outfit = editedOutfit;
+        if (editedLocation !== null) next[side].room = editedLocation;
+        // The boxes are the starting settings too; without this the next brief rewrite
+        // read the call-start values back into the brief and wiped the edit.
+        if (side === "character") {
+          if (editedOutfit !== null) nextSettings.initialOutfit = editedOutfit;
+          if (editedLocation !== null) nextSettings.initialLocation = editedLocation;
+          if (editedPose !== null) nextSettings.herPoseText = editedPose;
+        } else {
+          if (editedOutfit !== null) nextSettings.yourOutfitText = editedOutfit;
+          if (editedLocation !== null) nextSettings.yourLocation = editedLocation;
+          if (editedPose !== null) nextSettings.yourPoseText = editedPose;
+        }
+        const patch = { ...session, brief: next, settings: nextSettings, briefReuseKey: null };
         if (side === "persona") {
           patch.personaBrief = { ...(next.persona || {}) };
           patch.participants = Object.fromEntries(
@@ -632,10 +647,14 @@ export async function activate(context) {
         // chat's wardrobe outranks the box, because it is the newer instruction.
         const characterOutfit = charPicked
           ? itemText(characterWardrobe)
-          : String(settings.initialOutfit || "").trim() || itemText(characterWardrobe);
+          : String(session.brief?.character?.outfit || "").trim() ||
+            String(settings.initialOutfit || "").trim() ||
+            itemText(characterWardrobe);
         const personaOutfit = personaPicked
           ? itemText(personaWardrobe)
-          : String(settings.yourOutfitText || "").trim() || itemText(personaWardrobe);
+          : String(session.brief?.persona?.outfit || "").trim() ||
+            String(settings.yourOutfitText || "").trim() ||
+            itemText(personaWardrobe);
         const brief = await directorBrief(
           chatId,
           settings,
@@ -657,10 +676,17 @@ export async function activate(context) {
         if (firstScene) {
           brief.character = { ...(brief.character || {}) };
           brief.persona = { ...(brief.persona || {}) };
-          if (initialLocation) brief.character.room = initialLocation;
-          if (initialOutfit) brief.character.outfit = initialOutfit;
-          if (String(settings.yourLocation || "").trim()) brief.persona.room = String(settings.yourLocation).trim();
-          if (personaOutfit) brief.persona.outfit = personaOutfit;
+          // A box edit made before the first reply is the newer state; only fall back
+          // to the call-start settings when the brief has nothing for that field.
+          const cur = session.brief || {};
+          const cRoom = String(cur.character?.room || "").trim() || initialLocation;
+          const cOutfit = String(cur.character?.outfit || "").trim() || initialOutfit;
+          const pRoom = String(cur.persona?.room || "").trim() || String(settings.yourLocation || "").trim();
+          const pOutfit = String(cur.persona?.outfit || "").trim() || personaOutfit;
+          if (cRoom) brief.character.room = cRoom;
+          if (cOutfit) brief.character.outfit = cOutfit;
+          if (pRoom) brief.persona.room = pRoom;
+          if (pOutfit) brief.persona.outfit = pOutfit;
         }
         await saveSession(chatId, {
           ...session,
@@ -1205,5 +1231,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.158" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.159" };
 }
