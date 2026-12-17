@@ -1721,8 +1721,12 @@ class CandidElement extends HTMLElement {
       this.showSetup(false);
       await this.saveSettings();
       void this.setCallActive(true);
-      if (this.isGroup()) this.joinGroupCall();
-      else this.refresh("both");
+      if (this.isGroup()) {
+        if (this._callLive || this.state.session?.active) this.refreshGroupAll();
+        else this.joinGroupCall();
+      } else {
+        this.refresh("both");
+      }
     });
     // OK saves without spending a render.
     $("apply", this._overlay).addEventListener("click", async () => {
@@ -2731,6 +2735,61 @@ class CandidElement extends HTMLElement {
     if (frame.signature !== this.personaSettingsSignature()) return true;
     // A new message is the only thing that can give your camera something new to show.
     return Number(frame.messageCount || 0) !== this.state.messages.length;
+  }
+
+  /** Apply and redraw on a group call that is already live: every character and
+   *  the user get a fresh frame; nobody is muted, unmuted or asked to reply. */
+  async refreshGroupAll() {
+    if (!this.isGroup() || this.state.busy || this._joining) return;
+    const data = this.state.context;
+    if (!data?.imageConnectionId) {
+      this.setStatus("No image model set for this chat.");
+      return;
+    }
+    this.state.busy = true;
+    for (const id of ["refresh", "refresh-char", "refresh-user", "settings", "start"]) {
+      const el = $(id, this._overlay);
+      if (el) el.disabled = true;
+    }
+    $("refresh-cancel", this._overlay).style.display = "";
+    try {
+      let briefs = this.state.groupBriefs || {};
+      let personaBrief = this.state.groupPersonaBrief || this.state.session?.personaBrief || null;
+      try {
+        const res = await api(`/api/candid/group/brief/${encodeURIComponent(this.state.chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({ settings: this.state.settings }),
+        });
+        briefs = res.briefs || briefs;
+        personaBrief = res.personaBrief || personaBrief;
+        this.state.groupBriefs = briefs;
+        this.state.groupPersonaBrief = personaBrief;
+        this.showTrackedState({ character: briefs[this.state.activeId] || null, persona: personaBrief });
+      } catch {
+        /* draw from the last known briefs */
+      }
+      if (data.imageConnectionId && !this._joinAbort) {
+        void this.renderUser({ persona: personaBrief }).catch(() => null);
+      }
+      const list = this.state.group.participants.map((p) => p.id);
+      let index = 0;
+      for (const id of list) {
+        index += 1;
+        const entry = this.participant(id);
+        this.setStatus(`Redrawing ${entry?.name || "character"} (${index} of ${list.length})...`);
+        await this.renderCharacter({ character: briefs[id] || null }, id).catch(() => null);
+      }
+      this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
+      this.setStatus("Frames updated.");
+    } finally {
+      this.state.busy = false;
+      for (const id of ["refresh", "refresh-char", "refresh-user", "settings", "start"]) {
+        const el = $(id, this._overlay);
+        if (el) el.disabled = false;
+      }
+      $("refresh-cancel", this._overlay).style.display = "none";
+      this._drawing = { character: null, persona: null };
+    }
   }
 
   /** Join a group call: every character stays muted until her frame lands, then
