@@ -1190,7 +1190,7 @@ export async function activate(context) {
     commandType: "video_frame",
     tags: ["video_frame"],
     description:
-      "Perform a physical action on your own camera: wrap the action in equals signs and it is shown in a new picture, for example =they push their chair back and stand=. Use it when what you are doing matters more than what you are saying. Only ever describe your own action, never the other person's, and never mention the command or its tags.",
+      "Make a physical move on camera. Any visible action you take must be written wrapped in single equals signs, like this: =she pushes her chair back and stands=. The picture after the equals signs is what the camera shows: your body, pose and what you are doing. Never describe a camera-visible action as plain prose: if you stand, sit, turn, lean, pick something up or move around, that action must be inside =...= or no new picture is drawn. Only write your own actions, never the other person's, and never mention the command or its tags.",
     async handler({ chatId }) {
       const session = await getSession(chatId);
       await saveSession(chatId, { ...session, pendingFrameRequest: true });
@@ -1205,5 +1205,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.156" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.157" };
 }
