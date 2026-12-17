@@ -1092,6 +1092,7 @@ class CandidElement extends HTMLElement {
         #candid-overlay .msg { align-self: flex-start; max-width: 88%; padding: 9px 12px; border-radius: 14px; background: rgba(255,255,255,.06); font-size: 14px; line-height: 1.4; white-space: pre-wrap; }
         #candid-overlay .msg.user { align-self: flex-end; background: rgba(99,102,241,.32); }
         #candid-overlay .msg .name { display: block; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: rgba(255,255,255,.55); margin-bottom: 3px; text-transform: uppercase; }
+        #candid-overlay .msg .msg-time { display: block; font-size: 9px; color: rgba(255,255,255,.32); margin: -2px 0 3px; letter-spacing: .02em; }
         #candid-overlay .msg .body { display: block; }
         #candid-overlay .msg .body .act { font-style: italic; filter: brightness(70%); }
         #candid-overlay .msg-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; opacity: .4; transition: opacity .15s; }
@@ -2218,6 +2219,16 @@ class CandidElement extends HTMLElement {
         message.role === "user"
           ? this.state.context?.persona?.name || "You"
           : speaker?.name || this.state.context?.character?.name || "Her";
+      let time = null;
+      const stamp = message.createdAt || message.created_at || message.timestamp || message.at || null;
+      if (stamp) {
+        const when = new Date(stamp);
+        if (!Number.isNaN(when.getTime())) {
+          time = document.createElement("span");
+          time.className = "msg-time";
+          time.textContent = when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        }
+      }
       const text = document.createElement("span");
       text.className = "body";
       const body = stripTags(message.content);
@@ -2227,7 +2238,7 @@ class CandidElement extends HTMLElement {
           : body
       ).slice(0, 5000);
       this.fillWithActions(text, shown);
-      bubble.append(name, text);
+      bubble.append(name, ...(time ? [time] : []), text);
       bubble.appendChild(this.messageActions(message, message.id === lastAssistant?.id, bubble));
       transcript.appendChild(bubble);
     }
