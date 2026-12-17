@@ -126,29 +126,36 @@ export async function activate(context) {
     return run;
   }
 
+  /** Capability chat records expose the user's side as `player` (persona or character). */
+  function personaPlayer(chat) {
+    if (chat?.personaId) return { library: "persona", id: chat.personaId };
+    const player = chat?.player;
+    if (player?.id) return { library: player.library === "character" ? "character" : "persona", id: player.id };
+    if (chat?.personaCharacterId) return { library: "character", id: chat.personaCharacterId };
+    return null;
+  }
+
   async function chatPeople(chatId) {
     const chat = await runtime.persistence.getChat(chatId);
     const characterId = (chat?.characterIds || [])[0] || null;
-    const personaId = chat?.personaId || null;
-    const personaCharacterId = chat?.personaCharacterId || null;
+    const player = personaPlayer(chat);
     const characters = characterId ? await runtime.resources.getCharacters([characterId]) : [];
     const character = characters.find((row) => row.id === characterId) || null;
     const persona = await personaRowFor(chat);
-    return { chat, character, persona, characterId, personaId: personaId || personaCharacterId };
+    return { chat, character, persona, characterId, personaId: player?.id || null };
   }
 
   /** The chat's persona is either a real persona card or a character played as one. */
   async function personaRowFor(chat) {
-    if (chat?.personaId) {
-      const personas = await runtime.resources.listPersonas().catch(() => []);
-      return personas.find((row) => row.id === chat.personaId) || null;
-    }
-    if (chat?.personaCharacterId) {
-      const rows = await runtime.resources.getCharacters([chat.personaCharacterId]).catch(() => []);
-      const row = rows.find((entry) => entry.id === chat.personaCharacterId) || null;
+    const player = personaPlayer(chat);
+    if (!player) return null;
+    if (player.library === "character") {
+      const rows = await runtime.resources.getCharacters([player.id]).catch(() => []);
+      const row = rows.find((entry) => entry.id === player.id) || null;
       return row ? { ...row, __fromCharacter: true } : null;
     }
-    return null;
+    const personas = await runtime.resources.listPersonas().catch(() => []);
+    return personas.find((row) => row.id === player.id) || null;
   }
 
   function characterInfo(row) {
@@ -869,7 +876,7 @@ export async function activate(context) {
         const recent = await recentMessages(chatId);
         const allMessages = await runtime.persistence.listMessages(chatId).catch(() => []);
         const firstScene = !allMessages.some((m) => m.role === "assistant");
-        const personaWardrobe = await wardrobeFor(chat.personaId || chat.personaCharacterId || null, chatId);
+        const personaWardrobe = await wardrobeFor(personaPlayer(chat)?.id || null, chatId);
         const pActive = activeOfWardrobe(personaWardrobe);
         const pText = itemTextOf(personaWardrobe);
         const personaSeen = session.settings?.yourWardrobeSeenId;
@@ -1198,5 +1205,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.155" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.156" };
 }
