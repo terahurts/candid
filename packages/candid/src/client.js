@@ -1003,6 +1003,8 @@ class CandidElement extends HTMLElement {
         #candid-overlay .group-strip { position: absolute; left: 16px; bottom: 70px; z-index: 4; display: none; gap: 8px; cursor: grab; touch-action: none; user-select: none; }
         #candid-overlay .group-strip.show { display: flex; }
         #candid-overlay .group-strip.dragging { cursor: grabbing; }
+        #candid-overlay .group-handle { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); height: 16px; padding: 0 10px; display: flex; align-items: center; justify-content: center; border-radius: 8px 8px 0 0; background: rgba(12,12,18,.85); border: 1px solid rgba(255,255,255,.18); border-bottom: 0; color: rgba(255,255,255,.6); font-size: 10px; letter-spacing: 2px; cursor: grab; }
+        #candid-overlay .group-strip.dragging .group-handle { cursor: grabbing; }
         #candid-overlay .group-tile { user-select: none; -webkit-user-drag: none; }
         #candid-overlay .trigger-menu { position: absolute; right: 12px; bottom: 70px; z-index: 9; display: none; flex-direction: column; gap: 4px; padding: 6px; border-radius: 12px; background: rgba(12,12,18,.96); border: 1px solid rgba(255,255,255,.14); min-width: 180px; }
         #candid-overlay .trigger-menu.show { display: flex; }
@@ -3360,6 +3362,11 @@ class CandidElement extends HTMLElement {
     }
     strip.classList.add("show");
     strip.innerHTML = "";
+    const handle = document.createElement("div");
+    handle.className = "group-handle";
+    handle.title = "Drag to move the character panel";
+    handle.textContent = "⋮⋮ move";
+    strip.appendChild(handle);
     for (const p of this.state.group.participants) {
       if (p.id === this.state.activeId) continue;
       const tile = document.createElement("button");
@@ -3399,9 +3406,10 @@ class CandidElement extends HTMLElement {
     this.state.activeId = id;
     this.renderGroup();
     this.fillForm();
+    const personaBrief = this.state.groupPersonaBrief || this.state.session?.brief?.persona || this.state.session?.personaBrief || null;
     this.showTrackedState({
       character: this.state.groupBriefs?.[id] || this.state.session?.participants?.[id]?.brief || null,
-      persona: this.state.groupPersonaBrief || this.state.session?.brief?.persona || this.state.session?.personaBrief || null,
+      persona: personaBrief,
     });
   }
 
@@ -3707,11 +3715,12 @@ class CandidElement extends HTMLElement {
     if (!brief) return;
     // A field being typed into is never overwritten: a draw that starts mid-edit
     // used to repaint the box from the old brief and wipe what was being entered.
+    const emptyOk = this.isGroup();
     const set = (key, value) => {
-      if (!value) return;
+      if (!value && !emptyOk) return;
       for (const el of this._overlay.querySelectorAll(`[data-state="${key}"]`)) {
         if (el.matches(":focus") || el.dataset.dirty === "1") continue;
-        el.value = value;
+        el.value = value || "";
       }
     };
     set("initial-location", brief.character?.room || "");
@@ -3746,6 +3755,10 @@ class CandidElement extends HTMLElement {
       if (res?.brief) this.state.session = { ...(this.state.session || {}), brief: res.brief };
       if (grouped && res?.participantBrief) {
         this.state.groupBriefs = { ...(this.state.groupBriefs || {}), [this.state.activeId]: res.participantBrief };
+      }
+      if (this.isGroup() && side === "user" && res?.brief?.persona) {
+        this.state.groupPersonaBrief = res.brief.persona;
+        this.state.session = { ...(this.state.session || {}), personaBrief: res.brief.persona };
       }
       for (const el of this._overlay.querySelectorAll("[data-state]")) delete el.dataset.dirty;
     } catch {

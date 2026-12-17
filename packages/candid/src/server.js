@@ -381,7 +381,14 @@ export async function activate(context) {
         const next = { ...session.brief, [side]: { ...(session.brief[side] || {}) } };
         if (typeof req.body?.outfit === "string") next[side].outfit = req.body.outfit.trim();
         if (typeof req.body?.location === "string") next[side].room = req.body.location.trim();
-        await saveSession(chatId, { ...session, brief: next, briefReuseKey: null });
+        const patch = { ...session, brief: next, briefReuseKey: null };
+        if (side === "persona") {
+          patch.personaBrief = { ...(next.persona || {}) };
+          patch.participants = Object.fromEntries(
+            Object.entries(session.participants || {}).map(([id, state]) => [id, { ...(state || {}), reuseKey: null }]),
+          );
+        }
+        await saveSession(chatId, patch);
         return reply.send({ brief: next });
       });
 
@@ -799,9 +806,15 @@ export async function activate(context) {
         const pText = itemTextOf(personaWardrobe);
         const personaSeen = session.settings?.yourWardrobeSeenId;
         const personaPicked = Boolean(pText && pActive && personaSeen && pActive !== personaSeen);
-        const personaOutfit = personaPicked ? pText : String(settings.yourOutfitText || "").trim() || pText;
+        const personaOutfit =
+          personaPicked
+            ? pText
+            : String(settings.yourOutfitText || "").trim() ||
+              String(session.personaBrief?.outfit || session.brief?.persona?.outfit || "").trim() ||
+              pText;
         const nextParticipants = { ...(session.participants || {}) };
-        let personaBrief = session.personaBrief || null;
+        let personaBrief = session.personaBrief || session.brief?.persona || null;
+        let personaUpdated = false;
         const out = {};
         // The shared initial boxes are the one-to-one settings; for a group the
         // starting state is each character's own brief or wardrobe only.
@@ -832,7 +845,7 @@ export async function activate(context) {
           }
           const brief = await directorBrief(
             chatId,
-            directorSettings,
+            { ...directorSettings, herPoseText: storedBrief?.pose || "" },
             info,
             persona,
             seedOutfit,
@@ -849,14 +862,15 @@ export async function activate(context) {
             if (state.outfit) cb.outfit = state.outfit;
             if (state.room) cb.room = state.room;
           }
-          if (!personaBrief) {
-            const pb = { ...(brief.persona || {}) };
+          if (!personaUpdated) {
+            const pb = { ...(personaBrief || {}), ...(brief.persona || {}) };
             if (personaPicked || (!personaSeen && pText)) pb.outfit = pText;
             if (firstScene) {
               if (String(settings.yourLocation || "").trim()) pb.room = String(settings.yourLocation).trim();
               if (personaOutfit) pb.outfit = personaOutfit;
             }
             personaBrief = pb;
+            personaUpdated = true;
           }
           nextParticipants[id] = { ...state, brief: cb, reuseKey, wardrobeSeenId: wActive || state.wardrobeSeenId || "" };
           out[id] = cb;
@@ -1049,5 +1063,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.138" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.139" };
 }
