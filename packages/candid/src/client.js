@@ -957,6 +957,8 @@ class CandidElement extends HTMLElement {
       this.positionPip();
       this.applyChatWidth();
       if (this._onViewport) this._onViewport();
+      void this.reloadMessages().catch(() => null);
+      if (this.isGroup()) void this.loadGroup().then(() => this.renderGroup()).catch(() => null);
       return;
     }
     await this.buildOverlay();
@@ -1005,6 +1007,8 @@ class CandidElement extends HTMLElement {
         #candid-overlay .group-strip.dragging { cursor: grabbing; }
         #candid-overlay .group-handle { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); height: 16px; padding: 0 10px; display: flex; align-items: center; justify-content: center; border-radius: 8px 8px 0 0; background: rgba(12,12,18,.85); border: 1px solid rgba(255,255,255,.18); border-bottom: 0; color: rgba(255,255,255,.6); font-size: 10px; letter-spacing: 2px; cursor: grab; }
         #candid-overlay .group-strip.dragging .group-handle { cursor: grabbing; }
+        #candid-overlay .group-tile { overflow: visible; }
+        #candid-overlay .group-tile img { border-radius: 10px; }
         #candid-overlay .group-tile { user-select: none; -webkit-user-drag: none; }
         #candid-overlay .trigger-menu { position: absolute; right: 12px; bottom: 70px; z-index: 9; display: none; flex-direction: column; gap: 4px; padding: 6px; border-radius: 12px; background: rgba(12,12,18,.96); border: 1px solid rgba(255,255,255,.14); min-width: 180px; }
         #candid-overlay .trigger-menu.show { display: flex; }
@@ -1015,6 +1019,8 @@ class CandidElement extends HTMLElement {
         #candid-overlay .group-tile:hover { border-color: rgba(255,255,255,.5); }
         #candid-overlay .group-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
         #candid-overlay .group-tile .group-empty { display: flex; align-items: center; justify-content: center; height: 100%; padding: 6px; font-size: 10px; color: #94a3b8; text-align: center; box-sizing: border-box; }
+        #candid-overlay .group-tile .group-redraw { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid rgba(255,255,255,.28); background: rgba(10,10,16,.72); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; }
+        #candid-overlay .group-tile .group-redraw:hover { background: rgba(40,40,56,.95); }
         #candid-overlay .group-tile .group-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; font-size: 10px; background: rgba(0,0,0,.55); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #candid-overlay .pip { position: absolute; right: 16px; bottom: 70px; width: 160px; height: 200px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #15151f; z-index: 3; cursor: grab; touch-action: none; user-select: none; }
         #candid-overlay .pip.dragging { cursor: grabbing; }
@@ -1452,6 +1458,10 @@ class CandidElement extends HTMLElement {
     $("close", this._overlay).addEventListener("click", () => {
       this._overlay.style.display = "none";
       this.showLauncher(true);
+      // Pull anything new into the overlay and push what the overlay wrote back
+      // into ME's message cache so both views show the same conversation.
+      void this.reloadMessages().catch(() => null);
+      HOST?.queryClient?.invalidateQueries?.({ queryKey: ["chats", "messages", this.state.chatId] });
     });
     $("settings", this._overlay).addEventListener("click", () => {
       this.fillForm();
@@ -1593,7 +1603,10 @@ class CandidElement extends HTMLElement {
       this.applyFrameSize();
       void this.saveFrameScale();
     });
-    $("refresh", this._overlay).addEventListener("click", () => this.refresh("both"));
+    $("refresh", this._overlay).addEventListener("click", () => {
+      if (this.isGroup()) this.refreshGroupAll();
+      else this.refresh("both");
+    });
     $("refresh-char", this._overlay).addEventListener("click", () => this.refresh("char"));
     $("refresh-user", this._overlay).addEventListener("click", () => this.refresh("user"));
     $("refresh-cancel", this._overlay).addEventListener("click", () => this.cancel());
@@ -1734,7 +1747,12 @@ class CandidElement extends HTMLElement {
       this.state.setupOpen = false;
       this.showSetup(false);
       await this.saveSettings();
-      // OK means save and go back to the chat, never start a call.
+      // During a live call OK goes back to the call window. On a cold start it
+      // saves without starting a call and drops back to the ME chat.
+      if (this._callLive || this.state.session?.active) {
+        this.setStatus("Settings saved.");
+        return;
+      }
       this._overlay.style.display = "none";
       this.showLauncher(true);
       this.setStatus("Settings saved.");
@@ -2471,10 +2489,49 @@ class CandidElement extends HTMLElement {
     }
   }
 
+  async retryReply() {
+    if (this.state.streaming) return;
+    this.state.streaming = true;
+    this.showStreaming(true);
+    this.setStatus("Asking for a reply...");
+    try {
+      const body = { chatId: this.state.chatId, streaming: true, skipPresenceDelay: true };
+      if (this.state.session?.conversationConnectionId) body.connectionId = this.state.session.conversationConnectionId;
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-marinara-csrf": "1" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      if (res.status === 409) {
+        await this.recoverReply();
+        return;
+      }
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const reader = res.body.getReader();
+      while (true) {
+        const read = await reader.read();
+        if (read.done) break;
+      }
+      await this.reloadMessages();
+      this.setStatus("Sent.");
+    } catch (error) {
+      this.setStatus("Retry failed: " + error.message);
+    } finally {
+      this.state.streaming = false;
+      this.showStreaming(false);
+    }
+  }
+
   async send() {
     const input = $("input", this._overlay);
     const text = input.value.trim();
-    if (!text || this.state.streaming) return;
+    if (!text) {
+      const last = this.state.messages[this.state.messages.length - 1];
+      if (last?.role === "user") await this.retryReply();
+      return;
+    }
+    if (this.state.streaming) return;
     const parsed = this.parseInstruction(text);
     // Sent exactly as typed, braces and all, so the stage direction stays in the log.
     const outgoing = text;
@@ -2697,10 +2754,7 @@ class CandidElement extends HTMLElement {
       this._cadenceBusy = true;
       this.renderCadence();
       if (this.isGroup()) {
-        const seen = Number(this.state.lastAssistantCount) || 0;
-        const fresh = this.state.messages.filter((m) => m.role === "assistant").slice(seen);
-        const ids = [...new Set(fresh.map((m) => m.characterId).filter((id) => id && this.participant(id)))];
-        void Promise.resolve(this.redrawSpeakers(ids.length ? ids : [this.state.activeId])).finally(() => {
+        void Promise.resolve(this.redrawSpeakers([this.state.activeId])).finally(() => {
           this._cadenceBusy = false;
           this.renderCadence();
         });
@@ -2799,6 +2853,42 @@ class CandidElement extends HTMLElement {
     this._joining = true;
     this._joinAbort = false;
     const chatId = encodeURIComponent(this.state.chatId);
+    // Replies are requested one character at a time, which only works in
+    // individual mode; a merged chat is switched for the call and restored on hang-up.
+    try {
+      const fresh = await api(`/api/candid/participants/${chatId}`);
+      if (fresh?.mode) this.state.group.mode = fresh.mode;
+    } catch {
+      /* use what we know */
+    }
+    if (this.state.group.mode && this.state.group.mode !== "individual") {
+      let proceed = this.state.settings.groupSwitchAuto === true;
+      if (!proceed) {
+        proceed = await this.confirmDialog({
+          title: "Switch this chat to individual replies?",
+          message:
+            "Group calls ask each character for her own reply as her camera comes on, which needs individual reply mode. The chat will be switched to individual for the call and put back on hang-up.",
+          confirmLabel: "Switch and start",
+        });
+        if (proceed) {
+          this.state.settings = { ...this.state.settings, groupSwitchAuto: true };
+          void this.saveSettings();
+        }
+      }
+      if (!proceed) {
+        this._joining = false;
+        this.setStatus("Call cancelled.");
+        return;
+      }
+      try {
+        await api(`/api/candid/group/mode/${chatId}`, { method: "POST", body: JSON.stringify({ mode: "individual" }) });
+        this.state.group.mode = "individual";
+      } catch (error) {
+        this._joining = false;
+        this.setStatus("Could not switch the chat to individual: " + error.message);
+        return;
+      }
+    }
     const list = this.state.group.participants.map((p) => p.id);
     if (!list.includes(this.state.activeId)) this.state.activeId = list[0];
     const others = list.filter((id) => id !== this.state.activeId);
@@ -3413,6 +3503,8 @@ class CandidElement extends HTMLElement {
     if (!this._overlay) return;
     const strip = $("group-strip", this._overlay);
     if (!strip) return;
+    const refreshBtn = $("refresh", this._overlay);
+    if (refreshBtn) refreshBtn.textContent = this.isGroup() ? "Refresh all" : "Refresh both";
     if (!this.isGroup()) {
       strip.classList.remove("show");
       strip.innerHTML = "";
@@ -3449,6 +3541,17 @@ class CandidElement extends HTMLElement {
       nm.className = "group-name";
       nm.textContent = p.name + (p.muted ? " (muted)" : "");
       tile.appendChild(nm);
+      const redraw = document.createElement("button");
+      redraw.type = "button";
+      redraw.className = "group-redraw";
+      redraw.title = `Redraw ${p.name}`;
+      redraw.setAttribute("aria-label", `Redraw ${p.name}`);
+      redraw.textContent = "↻";
+      redraw.addEventListener("click", (event) => {
+        event.stopPropagation();
+        void this.redrawParticipant(p.id);
+      });
+      tile.appendChild(redraw);
       tile.addEventListener("click", () => {
         if (this._stripDragged) return;
         this.setGroupActive(p.id);
@@ -3512,6 +3615,33 @@ class CandidElement extends HTMLElement {
   }
 
   /** Speaker-only redraw: every character who replied since the last draw gets a new frame. */
+  /** Tile button: redraw one non-active character without changing who is focused. */
+  async redrawParticipant(id) {
+    if (!this.isGroup() || this.state.busy || this._joining || this._speakerBusy) return;
+    const entry = this.participant(id);
+    if (!entry) return;
+    this._speakerBusy = true;
+    try {
+      let briefs = this.state.groupBriefs || {};
+      try {
+        const res = await api(`/api/candid/group/brief/${encodeURIComponent(this.state.chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({ settings: this.state.settings }),
+        });
+        briefs = res.briefs || briefs;
+        this.state.groupBriefs = briefs;
+      } catch {
+        /* draw from the last known brief */
+      }
+      this.setStatus(`Redrawing ${entry.name}...`);
+      await this.renderCharacter({ character: briefs[id] || null }, id);
+    } catch (error) {
+      this.setStatus(`${entry.name} could not be redrawn: ${error.message}`);
+    } finally {
+      this._speakerBusy = false;
+    }
+  }
+
   async redrawSpeakers(ids) {
     if (!this.isGroup() || this._speakerBusy) return;
     const list = (ids || []).filter((id) => this.participant(id));

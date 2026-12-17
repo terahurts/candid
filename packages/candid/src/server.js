@@ -21,6 +21,7 @@ const defaultSession = (chatId) => ({
   personaBrief: null,
   personaFrame: null,
   inactiveRestore: null,
+  groupModeRestore: null,
   characterName: "",
   personaName: "",
   imageConnectionId: null,
@@ -476,6 +477,13 @@ export async function activate(context) {
           next.participants = Object.fromEntries(
             Object.entries(session.participants || {}).map(([id, state]) => [id, { ...(state || {}), frame: null }]),
           );
+          // Put the chat's reply mode back if the call switched it to individual.
+          if (session.groupModeRestore && typeof runtime.persistence.patchChatMetadata === "function") {
+            await runtime.persistence
+              .patchChatMetadata(chatId, { groupChatMode: session.groupModeRestore })
+              .catch(() => null);
+            next.groupModeRestore = null;
+          }
         }
         await saveSession(chatId, next);
         if (next.active !== session.active && typeof runtime.persistence.appendMessages === "function") {
@@ -1005,6 +1013,27 @@ export async function activate(context) {
         return reply.send({ inactiveCharacterIds: nextInactive });
       });
 
+      // A group call needs individual replies so each character answers when her
+      // frame lands; the chat's own mode is remembered and put back on hang-up.
+      router.post("/group/mode/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        if (!chat) return reply.status(404).send({ error: "Chat not found" });
+        if (!canPatchMeta()) return reply.status(501).send({ error: "Engine cannot patch chat metadata" });
+        const mode = req.body?.mode === "merged" ? "merged" : "individual";
+        const session = await getSession(chatId);
+        const current = chatMetaOf(chat).groupChatMode || "merged";
+        const restore =
+          session.groupModeRestore === null || session.groupModeRestore === undefined
+            ? current
+            : session.groupModeRestore;
+        await runtime.persistence.patchChatMetadata(chatId, { groupChatMode: mode });
+        if (session.groupModeRestore === null || session.groupModeRestore === undefined) {
+          await saveSession(chatId, { ...session, groupModeRestore: restore });
+        }
+        return reply.send({ mode, restore });
+      });
+
       router.post("/group/restore/:chatId", async (req, reply) => {
         const { chatId } = req.params;
         if (!canPatchMeta()) return reply.status(501).send({ error: "Engine cannot patch chat metadata" });
@@ -1063,5 +1092,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.140" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.141" };
 }
