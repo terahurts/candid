@@ -1247,6 +1247,7 @@ class CandidElement extends HTMLElement {
             <label><span>Your outfit</span><input data-state="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
             <label><span>Her position</span><input data-state="her-pose" maxlength="200" placeholder="e.g. sitting on the edge of the bed" /></label>
             <label><span>Your position</span><input data-state="your-pose" maxlength="200" placeholder="e.g. sitting at the desk" /></label>
+            <button type="button" class="ghost" id="wardrobe-clear" title="Clear every location, outfit and position box for both sides">Clear text fields</button>
           </div>
           <div class="foot">
             <button id="refresh">Refresh both</button>
@@ -1281,6 +1282,9 @@ class CandidElement extends HTMLElement {
           <div class="grid">
             <section class="col">
               <h3>Her side</h3>
+              <label class="field" id="setup-char-wrap" style="display:none">Character
+                <select id="setup-char"></select>
+              </label>
               <label class="field">Character image
                 <select id="her-ref"><option value="sheet">Character sheet (avatar fallback)</option><option value="avatar">Avatar</option><option value="off">Off</option></select>
               </label>
@@ -1354,6 +1358,7 @@ class CandidElement extends HTMLElement {
             </section>
           </div>
           <div class="setup-actions">
+            <button class="ghost" id="clear-fields" title="Clear every location, outfit and position box for both sides">Clear text fields</button>
             <button class="ghost" id="defaults">Use defaults</button>
             <div class="setup-buttons"><button class="ghost" id="preview">Preview prompts</button><button class="ghost" id="setup-cancel">Cancel</button><button class="ghost" id="apply" style="display:none">OK</button><button class="primary" id="start">Start call</button></div>
           </div>
@@ -1402,6 +1407,7 @@ class CandidElement extends HTMLElement {
       activeId: null,
       participantFrames: {},
       groupBriefs: {},
+      groupStart: {},
     };
 
     this.bind();
@@ -1725,6 +1731,23 @@ class CandidElement extends HTMLElement {
       void this.saveSettings();
     });
 
+    $("setup-char", this._overlay)?.addEventListener("change", (event) => {
+      this.setGroupActive(event.target.value);
+    });
+    for (const [id, key] of [["her-ref", "herRef"], ["her-appearance", "herAppearance"]]) {
+      $(id, this._overlay)?.addEventListener("change", async (event) => {
+        if (!this.isGroup()) return;
+        const id2 = this.state.activeId;
+        if (!id2) return;
+        this.state.groupStart = { ...(this.state.groupStart || {}), [id2]: { ...(this.state.groupStart?.[id2] || {}), [key]: event.target.value } };
+        await api(`/api/candid/group/start/${encodeURIComponent(this.state.chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({ characterId: id2, [key]: event.target.value }),
+        }).catch(() => null);
+      });
+    }
+    $("clear-fields", this._overlay)?.addEventListener("click", () => void this.clearAllTextFields());
+    $("wardrobe-clear", this._overlay)?.addEventListener("click", () => void this.clearAllTextFields());
     $("defaults", this._overlay).addEventListener("click", () => {
       this.state.settings = { ...DEFAULT_SETTINGS };
       this.fillForm();
@@ -1855,6 +1878,7 @@ class CandidElement extends HTMLElement {
 
   showSetup(open) {
     this.state.setupOpen = open;
+    if (open) this.renderSetupCharPicker();
     $("setup", this._overlay).classList.toggle("show", open);
     $("setup-title", this._overlay).textContent = this.state.frames.character ? "Call settings" : "Start a Candid call";
     $("start", this._overlay).textContent = this.state.frames.character ? "Apply and redraw" : "Start call";
@@ -1992,9 +2016,9 @@ class CandidElement extends HTMLElement {
       yourFraming: $("your-framing", this._overlay).value,
       chatSide: $("chat-side", this._overlay).value,
       customYourFraming: $("custom-your-framing", this._overlay).value.trim(),
-      herRef: $("her-ref", this._overlay).value,
+      herRef: this.isGroup() ? s.herRef : $("her-ref", this._overlay).value,
       yourRef: $("your-ref", this._overlay).value,
-      herAppearance: $("her-appearance", this._overlay).value,
+      herAppearance: this.isGroup() ? s.herAppearance : $("her-appearance", this._overlay).value,
       yourAppearance: $("your-appearance", this._overlay).value,
       herOutfit: "auto",
       yourOutfit: "auto",
@@ -3498,7 +3522,9 @@ class CandidElement extends HTMLElement {
       const g = await api(`/api/candid/participants/${encodeURIComponent(this.state.chatId)}`);
       this.state.group = g;
       this.state.participantFrames = {};
+      this.state.groupStart = {};
       for (const p of g.participants || []) {
+        if (p.start) this.state.groupStart[p.id] = { ...p.start };
         if (p.hasFrame) {
           this.state.participantFrames[p.id] = {
             url: `/api/candid/group/frame/${encodeURIComponent(this.state.chatId)}/${p.id}`,
@@ -3581,14 +3607,93 @@ class CandidElement extends HTMLElement {
     }
     this.showActiveFrame();
     this.renderTriggerMenu();
+    this.renderSetupCharPicker();
     this.positionGroupStrip();
+  }
+
+  renderSetupCharPicker() {
+    const wrap = $("setup-char-wrap", this._overlay);
+    const select = $("setup-char", this._overlay);
+    if (!wrap || !select) return;
+    if (!this.isGroup()) {
+      wrap.style.display = "none";
+      select.innerHTML = "";
+      return;
+    }
+    wrap.style.display = "";
+    const current = this.state.activeId;
+    select.innerHTML = "";
+    for (const p of this.state.group.participants) {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = p.name;
+      select.appendChild(opt);
+    }
+    if (current) select.value = current;
+  }
+
+  /** Load the focused character's Image, Appearance and text state into the settings boxes. */
+  loadActiveCharSettings() {
+    if (!this._overlay) return;
+    const s = this.state.settings;
+    const id = this.state.activeId;
+    this.fillForm();
+    if (this.isGroup()) {
+      const start = this.state.groupStart?.[id] || {};
+      const ref = $("her-ref", this._overlay);
+      const app = $("her-appearance", this._overlay);
+      if (ref) ref.value = start.herRef || s.herRef;
+      if (app) app.value = start.herAppearance || s.herAppearance;
+    }
+  }
+
+  /** Empty every location, outfit and position box for both sides and persist it. */
+  async clearAllTextFields() {
+    const keys = ["initial-location", "initial-outfit", "her-pose", "your-location", "your-outfit-text", "your-pose"];
+    for (const key of keys) {
+      for (const el of this._overlay.querySelectorAll(`[data-state="${key}"]`)) {
+        el.value = "";
+        el.dataset.dirty = "1";
+      }
+    }
+    const chatId = encodeURIComponent(this.state.chatId);
+    try {
+      if (this.isGroup()) {
+        const id = this.state.activeId;
+        const res = await api(`/api/candid/state/${chatId}`, {
+          method: "POST",
+          body: JSON.stringify({ side: "character", characterId: id, outfit: "", location: "", pose: "" }),
+        }).catch(() => null);
+        if (res?.participantBrief) {
+          this.state.groupBriefs = { ...(this.state.groupBriefs || {}), [id]: res.participantBrief };
+        }
+        const ures = await api(`/api/candid/state/${chatId}`, {
+          method: "POST",
+          body: JSON.stringify({ side: "user", outfit: "", location: "" }),
+        }).catch(() => null);
+        if (ures?.brief) {
+          this.state.session = { ...(this.state.session || {}), brief: ures.brief };
+          if (ures.brief.persona) this.state.groupPersonaBrief = ures.brief.persona;
+        }
+        if (res?.brief) this.state.session = { ...(this.state.session || {}), brief: res.brief };
+      } else {
+        this.state.settings = { ...this.state.settings, herPoseText: "", yourPoseText: "" };
+        await this.pushTrackedState("character");
+        await this.pushTrackedState("user");
+        await this.saveSettings();
+      }
+      for (const el of this._overlay.querySelectorAll("[data-state]")) delete el.dataset.dirty;
+      this.setStatus("Text fields cleared.");
+    } catch (error) {
+      this.setStatus("Could not clear the fields: " + error.message);
+    }
   }
 
   setGroupActive(id) {
     if (!this.isGroup() || !this.participant(id)) return;
     this.state.activeId = id;
     this.renderGroup();
-    this.fillForm();
+    this.loadActiveCharSettings();
     const personaBrief = this.state.groupPersonaBrief || this.state.session?.brief?.persona || this.state.session?.personaBrief || null;
     this.showTrackedState({
       character: this.state.groupBriefs?.[id] || this.state.session?.participants?.[id]?.brief || null,
@@ -3725,7 +3830,15 @@ class CandidElement extends HTMLElement {
     const info = who ? this.participant(who)?.info : this.resolveSideInfo("char");
     if (!info) return;
     const groupMode = Boolean(who && this.isGroup());
-    const s = this.state.settings;
+    let s = this.state.settings;
+    if (groupMode) {
+      const start = this.state.groupStart?.[who] || {};
+      s = {
+        ...s,
+        herRef: start.herRef || s.herRef,
+        herAppearance: start.herAppearance || s.herAppearance,
+      };
+    }
     const outfit = resolveOutfit(info, s, "char");
     const size = sizeForCharacter(s);
     // One reference, one picture: the chosen sheet or the avatar. The previous

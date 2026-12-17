@@ -777,6 +777,7 @@ export async function activate(context) {
             name: info?.name || "Character",
             avatarPath: info?.avatarPath || null,
             info,
+            start: session.participants?.[id]?.start || null,
             muted: inactive.has(id),
             hasFrame: Boolean(frame?.filePath),
             frameAt: frame?.createdAt || null,
@@ -1015,6 +1016,51 @@ export async function activate(context) {
 
       // A group call needs individual replies so each character answers when her
       // frame lands; the chat's own mode is remembered and put back on hang-up.
+      // Per-character starting settings for a group call: Image (reference), Appearance
+      // and the tracked location/outfit/position text. Kept per participant.
+      router.post("/group/start/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+        if (!chat) return reply.status(404).send({ error: "Chat not found" });
+        const ids = Array.isArray(chat.characterIds) ? chat.characterIds : [];
+        const characterId = typeof req.body?.characterId === "string" ? req.body.characterId : null;
+        if (!characterId || ids.length < 2 || !ids.includes(characterId)) {
+          return reply.status(400).send({ error: "Not a group participant" });
+        }
+        const session = await getSession(chatId);
+        const state = { ...((session.participants || {})[characterId] || {}) };
+        const start = { ...(state.start || {}) };
+        if (typeof req.body?.herRef === "string") start.herRef = req.body.herRef;
+        if (typeof req.body?.herAppearance === "string") start.herAppearance = req.body.herAppearance;
+        const brief = { ...(state.brief || {}) };
+        let textChanged = false;
+        if (typeof req.body?.outfit === "string") {
+          brief.outfit = req.body.outfit.trim();
+          textChanged = true;
+        }
+        if (typeof req.body?.location === "string") {
+          brief.room = req.body.location.trim();
+          textChanged = true;
+        }
+        if (typeof req.body?.pose === "string") {
+          brief.pose = req.body.pose.trim();
+          textChanged = true;
+        }
+        const next = {
+          ...session,
+          participants: {
+            ...(session.participants || {}),
+            [characterId]: { ...state, start, brief, reuseKey: textChanged ? null : state.reuseKey },
+          },
+        };
+        if (textChanged && characterId === ids[0] && next.brief) {
+          next.brief = { ...next.brief, character: brief };
+          next.briefReuseKey = null;
+        }
+        await saveSession(chatId, next);
+        return reply.send({ start, brief });
+      });
+
       router.post("/group/mode/:chatId", async (req, reply) => {
         const { chatId } = req.params;
         const chat = await runtime.persistence.getChat(chatId).catch(() => null);
@@ -1092,5 +1138,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.147" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.148" };
 }
