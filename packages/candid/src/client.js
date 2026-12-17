@@ -3890,7 +3890,7 @@ class CandidElement extends HTMLElement {
       this.applyFrameSize();
       if (plate) {
         plate.textContent = p?.name ? p.name + (p.muted ? " (muted)" : "") : "";
-        plate.style.display = p?.name ? "" : "none";
+        plate.style.display = p?.name ? "block" : "none";
       }
     } else {
       img.classList.remove("ready");
