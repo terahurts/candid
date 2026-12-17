@@ -946,6 +946,17 @@ class CandidElement extends HTMLElement {
     // second call reads as a continuation of the one that already ended.
     // No state access here: on a fresh mount the launcher can fire before the
     // instance has state, and an exception here stops the call opening at all.
+    // Read whether the call was already joined BEFORE this open marks it active.
+    const openChatId = this.state?.chatId || this._props?.chatId;
+    if (openChatId) {
+      try {
+        const prior = await api(`/api/candid/context/${encodeURIComponent(openChatId)}`);
+        if (prior?.session) this.state.session = { ...(this.state.session || {}), ...prior.session };
+        if (this._callJoined === undefined) this._callJoined = !!prior?.session?.active;
+      } catch {
+        /* fall through to the build-time load */
+      }
+    }
     this._callLive = true;
     this.renderLauncherIcon();
     void this.setCallActive(true);
@@ -1420,7 +1431,7 @@ class CandidElement extends HTMLElement {
       await this.loadStyleProfiles();
       this.state.frames = data.session.frames || { character: null, persona: null };
       this.state.lastAssistantCount = data.session.lastFrameAssistantCount || 0;
-      this._callJoined = !!data.session.active;
+      if (this._callJoined === undefined) this._callJoined = !!data.session.active;
       await this.loadGroup();
       const chatName = this.isGroup() ? data.chat?.name || "Candid" : data.character?.name || data.chat?.name || "Candid";
       $("title", this._overlay).textContent = chatName;
