@@ -1028,7 +1028,10 @@ class CandidElement extends HTMLElement {
         #candid-overlay .trigger-menu button { text-align: left; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(20,20,28,.9); color: #fff; font-size: 12px; }
         #candid-overlay .trigger-menu button:hover { border-color: rgba(255,255,255,.4); }
         #candid-overlay .trigger-menu .trigger-title { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.5); padding: 2px 4px; }
-        #candid-overlay .group-tile { width: 104px; height: 138px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.18); background: #14141c; cursor: pointer; position: relative; padding: 0; }
+        #candid-overlay .active-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px 5px; font-size: 13px; font-weight: 600; color: #fff; background: linear-gradient(to top, rgba(0,0,0,.7), transparent); display: none; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #candid-overlay .group-tile { width: var(--tile-w, 104px); height: var(--tile-h, 138px); border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.18); background: #14141c; cursor: pointer; position: relative; padding: 0; }
+        #candid-overlay .group-resize { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: rgba(10,10,16,.78); border: 1px solid rgba(255,255,255,.28); color: rgba(255,255,255,.8); font-size: 11px; line-height: 1; cursor: nwse-resize; touch-action: none; user-select: none; z-index: 2; }
+        #candid-overlay .group-resize:hover { background: rgba(40,40,56,.95); }
         #candid-overlay .group-tile:hover { border-color: rgba(255,255,255,.5); }
         #candid-overlay .group-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
         #candid-overlay .group-tile .group-empty { display: flex; align-items: center; justify-content: center; height: 100%; padding: 6px; font-size: 10px; color: #94a3b8; text-align: center; box-sizing: border-box; }
@@ -1218,7 +1221,7 @@ class CandidElement extends HTMLElement {
       </div>
       <div class="main">
         <section class="video">
-          <div class="frame-box" id="frame-box"><img id="char-img" alt="" /></div>
+          <div class="frame-box" id="frame-box"><img id="char-img" alt="" /><div class="active-name" id="active-name"></div></div>
           <div class="frame-handle" id="frame-handle" title="Drag to resize their frame. Double-click to reset."></div>
           <div class="empty" id="char-empty">Connecting camera...</div>
           <div class="pip"><img id="user-img" alt="" /><div class="empty" id="user-empty">You</div></div>
@@ -3577,11 +3580,53 @@ class CandidElement extends HTMLElement {
     if (!this.isGroup()) {
       strip.classList.remove("show");
       strip.innerHTML = "";
+      const plate = $("active-name", this._overlay);
+      if (plate) plate.style.display = "none";
       this.renderTriggerMenu();
       return;
     }
     strip.classList.add("show");
+    const tileW = Math.min(260, Math.max(60, Number(this.state.settings?.groupTileWidth) || 104));
+    strip.style.setProperty("--tile-w", `${tileW}px`);
+    strip.style.setProperty("--tile-h", `${Math.round(tileW * 1.327)}px`);
     strip.innerHTML = "";
+    const resize = document.createElement("div");
+    resize.className = "group-resize";
+    resize.title = "Drag to resize the character panel";
+    resize.textContent = "⤡";
+    resize.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.stopPropagation();
+      event.preventDefault();
+      const startX = event.clientX;
+      const startW = tileW;
+      let current = startW;
+      let id = event.pointerId;
+      try {
+        resize.setPointerCapture(id);
+      } catch {
+        /* synthetic pointer */
+      }
+      const move = (e) => {
+        current = Math.min(260, Math.max(60, Math.round(startW + (e.clientX - startX))));
+        strip.style.setProperty("--tile-w", `${current}px`);
+        strip.style.setProperty("--tile-h", `${Math.round(current * 1.327)}px`);
+        this.positionGroupStrip();
+      };
+      const end = () => {
+        resize.removeEventListener("pointermove", move);
+        resize.removeEventListener("pointerup", end);
+        resize.removeEventListener("pointercancel", end);
+        if (current !== startW) {
+          this.state.settings = { ...this.state.settings, groupTileWidth: current };
+          void this.saveSettings();
+        }
+      };
+      resize.addEventListener("pointermove", move);
+      resize.addEventListener("pointerup", end);
+      resize.addEventListener("pointercancel", end);
+    });
+    strip.appendChild(resize);
     const handle = document.createElement("div");
     handle.className = "group-handle";
     handle.title = "Drag to move the character panel";
@@ -3831,6 +3876,7 @@ class CandidElement extends HTMLElement {
     const box = $("frame-box", this._overlay);
     const empty = $("char-empty", this._overlay);
     const fr = this.state.participantFrames[this.state.activeId];
+    const plate = $("active-name", this._overlay);
     if (fr) {
       img.classList.add("ready");
       img.onload = () => {
@@ -3842,12 +3888,17 @@ class CandidElement extends HTMLElement {
       box.classList.add("ready");
       empty.style.display = "none";
       this.applyFrameSize();
+      if (plate) {
+        plate.textContent = p?.name ? p.name + (p.muted ? " (muted)" : "") : "";
+        plate.style.display = p?.name ? "" : "none";
+      }
     } else {
       img.classList.remove("ready");
       img.removeAttribute("src");
       box.classList.remove("ready");
       empty.style.display = "";
       empty.textContent = `${p?.name || "Character"} is joining the video chat…`;
+      if (plate) plate.style.display = "none";
     }
   }
 

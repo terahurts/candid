@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   framePoint: null,
   pipPoint: null,
   groupStripPoint: null,
+  groupTileWidth: null,
   framing: "auto",
   customFraming: "",
   size: "720",

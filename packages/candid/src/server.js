@@ -22,6 +22,7 @@ const defaultSession = (chatId) => ({
   personaFrame: null,
   inactiveRestore: null,
   groupModeRestore: null,
+  selfieRestore: null,
   characterName: "",
   personaName: "",
   imageConnectionId: null,
@@ -451,6 +452,40 @@ export async function activate(context) {
         const { chatId } = req.params;
         const session = await getSession(chatId);
         const next = { ...session, active: req.body?.active !== false };
+        // Selfies are muted while a call is live; the chat's own toggle comes back on hang-up.
+        const patchMeta = runtime.persistence.patchChatMetadata;
+        if (next.active !== session.active && typeof patchMeta === "function") {
+          const chat = await runtime.persistence.getChat(chatId).catch(() => null);
+          const rawMeta = chat?.metadata;
+          let meta = {};
+          if (rawMeta) {
+            if (typeof rawMeta === "string") {
+              try {
+                meta = JSON.parse(rawMeta);
+              } catch {
+                meta = {};
+              }
+            } else {
+              meta = rawMeta;
+            }
+          }
+          const toggles = meta.conversationCommandToggles && typeof meta.conversationCommandToggles === "object" ? meta.conversationCommandToggles : {};
+          if (next.active) {
+            if (toggles.selfie !== false) {
+              next.selfieRestore = { existed: Object.prototype.hasOwnProperty.call(toggles, "selfie"), value: toggles.selfie };
+              await patchMeta(chatId, { conversationCommandToggles: { ...toggles, selfie: false } }).catch(() => {
+                next.selfieRestore = null;
+              });
+            }
+          } else if (session.selfieRestore) {
+            const restore = session.selfieRestore;
+            const nextToggles = { ...toggles };
+            if (restore.existed) nextToggles.selfie = restore.value;
+            else delete nextToggles.selfie;
+            await patchMeta(chatId, { conversationCommandToggles: nextToggles }).catch(() => {});
+            next.selfieRestore = null;
+          }
+        }
         // Hanging up ends the call and forgets how it looked: a new call is a new
         // scene, so old frames must not come back as if they were live.
         if (!next.active) {
@@ -1139,5 +1174,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.152" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.153" };
 }
