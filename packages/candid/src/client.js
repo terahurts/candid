@@ -173,7 +173,7 @@ class CandidElement extends HTMLElement {
     if (!el) return;
     let drag = null;
     el.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || event.target?.closest?.(".pip-handle")) return;
       const rect = el.getBoundingClientRect();
       drag = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
       this._draggingEl = el;
@@ -1042,6 +1042,9 @@ class CandidElement extends HTMLElement {
         #candid-overlay .pip.dragging { cursor: grabbing; }
         #candid-overlay .pip img { width: 100%; height: 100%; object-fit: cover; display: none; user-select: none; -webkit-user-drag: none; }
         #candid-overlay .pip img.ready { display: block; }
+        #candid-overlay .pip-handle { position: absolute; right: 3px; bottom: 3px; z-index: 4; width: 20px; height: 20px; border-radius: 6px; border: 1px solid rgba(255,255,255,.55); background: rgba(10,10,16,.7); color: #fff; cursor: nwse-resize; display: none; align-items: center; justify-content: center; touch-action: none; user-select: none; }
+        #candid-overlay .pip.has-frame .pip-handle { display: flex; }
+        #candid-overlay .pip-handle::after { content: "⤡"; font-size: 12px; line-height: 1; }
         #candid-overlay .rails { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; z-index: 5; pointer-events: none; }
         #candid-overlay .rail { pointer-events: auto; display: flex; flex-direction: column; gap: 6px; width: 158px; padding: 8px; border-radius: 12px; background: rgba(12,12,18,.82); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(6px); font-size: 11px; color: #cbd5e1; }
         #candid-overlay .rail-title { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #fb7185; }
@@ -1224,7 +1227,7 @@ class CandidElement extends HTMLElement {
           <div class="frame-box" id="frame-box"><img id="char-img" alt="" /><div class="active-name" id="active-name"></div></div>
           <div class="frame-handle" id="frame-handle" title="Drag to resize their frame. Double-click to reset."></div>
           <div class="empty" id="char-empty">Connecting camera...</div>
-          <div class="pip"><img id="user-img" alt="" /><div class="empty" id="user-empty">You</div></div>
+          <div class="pip" id="pip"><img id="user-img" alt="" /><div class="empty" id="user-empty">You</div><div class="pip-handle" id="pip-handle" title="Drag to resize your image. Double-click to reset."></div></div>
           <div class="group-strip" id="group-strip"></div>
           <div class="rails">
             <div class="rail" id="rail-char">
@@ -1622,6 +1625,13 @@ class CandidElement extends HTMLElement {
       img.draggable = false;
     });
     $("frame-handle", this._overlay).addEventListener("pointerdown", (event) => this.startFrameResize(event));
+    $("pip-handle", this._overlay).addEventListener("pointerdown", (event) => this.startPipResize(event));
+    $("pip-handle", this._overlay).addEventListener("dblclick", (event) => {
+      event.stopPropagation();
+      this.state.settings.pipScale = null;
+      this.applyPipSize();
+      void this.savePipScale();
+    });
     $("frame-handle", this._overlay).addEventListener("dblclick", () => {
       this.state.settings.frameScale = null;
       this.applyFrameSize();
@@ -2144,6 +2154,68 @@ class CandidElement extends HTMLElement {
     box.style.width = `${Math.round(natW * scale)}px`;
     box.style.height = `${Math.round(natH * scale)}px`;
     this.positionFrame();
+    this.applyPipSize();
+  }
+
+  /** Your image is drawn at half the character frame's scale by default; the grip changes it. */
+  applyPipSize() {
+    const pip = this._overlay?.querySelector(".pip");
+    const img = $("user-img", this._overlay);
+    if (!pip || !img) return;
+    if (!img.naturalWidth || !img.naturalHeight) {
+      pip.classList.remove("has-frame");
+      pip.style.width = "";
+      pip.style.height = "";
+      return;
+    }
+    const video = this._overlay.querySelector(".video");
+    const pane = video ? video.getBoundingClientRect() : { width: 0, height: 0 };
+    let base = this._frameScale;
+    if (!Number.isFinite(base) || base <= 0) {
+      base = Math.min(1, (pane.width * 0.5 || 640) / img.naturalWidth, (pane.height * 0.5 || 640) / img.naturalHeight);
+    }
+    const factor = Number(this.state.settings?.pipScale);
+    const scale = (Number.isFinite(factor) && factor > 0 ? factor : 0.5) * base;
+    const width = Math.max(48, Math.round(img.naturalWidth * scale));
+    const height = Math.max(48, Math.round(img.naturalHeight * scale));
+    pip.classList.add("has-frame");
+    pip.style.width = `${width}px`;
+    pip.style.height = `${height}px`;
+    this.positionPip();
+  }
+
+  startPipResize(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    const img = $("user-img", this._overlay);
+    if (!img?.naturalWidth) return;
+    const startX = event.clientX;
+    const startFactor = Number(this.state.settings.pipScale) > 0 ? Number(this.state.settings.pipScale) : 0.5;
+    const base = this._frameScale > 0 ? this._frameScale : 1;
+    const denom = Math.max(1, img.naturalWidth * base);
+    const move = (moveEvent) => {
+      const factor = Math.max(0.15, Math.min(2, startFactor + (moveEvent.clientX - startX) / denom));
+      this.state.settings.pipScale = Number(factor.toFixed(3));
+      this.applyPipSize();
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      void this.savePipScale();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  async savePipScale() {
+    try {
+      await api(`/api/candid/settings/${encodeURIComponent(this.state.chatId)}`, {
+        method: "POST",
+        body: JSON.stringify({ settings: { pipScale: this.state.settings.pipScale } }),
+      });
+    } catch {
+      /* the size still applies for this session */
+    }
   }
 
   startFrameResize(event) {
@@ -2198,9 +2270,18 @@ class CandidElement extends HTMLElement {
     }
     if (persona?.filePath) {
       const img = $("user-img", this._overlay);
+      img.onload = () => this.applyPipSize();
       img.src = `/api/candid/frame/${encodeURIComponent(this.state.chatId)}/persona?t=${encodeURIComponent(persona.createdAt || "")}`;
       img.classList.add("ready");
       $("user-empty", this._overlay).style.display = "none";
+      if (img.complete && img.naturalWidth) this.applyPipSize();
+    } else {
+      const pip = this._overlay?.querySelector(".pip");
+      if (pip) {
+        pip.classList.remove("has-frame");
+        pip.style.width = "";
+        pip.style.height = "";
+      }
     }
   }
 

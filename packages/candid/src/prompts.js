@@ -50,9 +50,20 @@ const sizeForSide = (settings, framing, customFraming, camera) => {
 export const sizeForCharacter = (settings) =>
   sizeForSide(settings, settings.framing, settings.customFraming, settings.herCamera);
 
-/** The user's own camera gets the same size classes, from their own framing. */
-export const sizeForPersona = (settings) =>
-  sizeForSide(settings, settings.yourFraming, settings.customYourFraming, settings.yourCamera);
+/** The user's own camera gets the character's size classes, but the aspect ratio
+ *  comes from the Your Camera dropdown: laptop/sideways phone landscape, upright
+ *  phone/handheld portrait. Framing shapes the prompt, never the canvas shape. */
+export const sizeForPersona = (settings) => {
+  if (settings.size === "custom") {
+    const width = Math.min(2048, Math.max(256, Number(settings.customWidth) || 768));
+    const height = Math.min(2048, Math.max(256, Number(settings.customHeight) || 1024));
+    return { width, height };
+  }
+  const tenEighty = settings.size === "1080";
+  const landscape = settings.yourCamera === "laptop" || settings.yourCamera === "phone-propped-h";
+  if (landscape) return tenEighty ? { width: 1920, height: 1080 } : { width: 1280, height: 720 };
+  return tenEighty ? { width: 1080, height: 1920 } : { width: 768, height: 1344 };
+};
 
 export const negativeForCharacter = (settings) => {
   if (settings.framing === "full")
