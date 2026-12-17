@@ -1143,6 +1143,7 @@ class CandidElement extends HTMLElement {
           #candid-overlay .video { flex: 0 0 40%; min-height: 180px; }
           #candid-overlay .chat { width: 100%; flex: 1 1 0; min-height: 0; border-left: 0; border-top: 1px solid rgba(255,255,255,.08); }
           #candid-overlay .pip { width: 80px; height: 100px; right: 10px; bottom: 78px; border-radius: 12px; }
+          #candid-overlay .group-strip { bottom: 78px; left: 10px; }
           #candid-overlay #rails-toggle { display: inline-flex; align-items: center; justify-content: center; }
           #candid-overlay .rails { position: absolute; top: 6px; left: 6px; right: 6px; display: none; flex-direction: column; gap: 6px; }
           #candid-overlay .rails.show { display: flex; }
@@ -1179,12 +1180,14 @@ class CandidElement extends HTMLElement {
         }
         @media (max-height: 480px) and (orientation: landscape) {
           #candid-overlay .pip { width: 96px; height: 120px; bottom: 56px; }
+          #candid-overlay .group-strip { bottom: 56px; }
         }
         @media (max-width: 820px) and (orientation: landscape) {
           #candid-overlay .main { flex-direction: row; }
           #candid-overlay .video { flex: 1 1 auto; min-height: 0; }
           #candid-overlay .chat { width: 46vw; flex: 0 0 46vw; min-height: 0; border-top: 0; border-left: 1px solid rgba(255,255,255,.08); }
           #candid-overlay .pip { width: 74px; height: 92px; bottom: 54px; }
+          #candid-overlay .group-strip { bottom: 54px; }
         }
       </style>
       <div class="top">
