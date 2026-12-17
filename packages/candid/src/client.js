@@ -1735,7 +1735,9 @@ class CandidElement extends HTMLElement {
       await this.saveSettings();
       void this.setCallActive(true);
       if (this.isGroup()) {
-        if (this._callLive || this.state.session?.active) this.refreshGroupAll();
+        // _callLive is true whenever the overlay is open, so only the server's
+        // own active flag says whether the call has already been joined.
+        if (this.state.session?.active) this.refreshGroupAll();
         else this.joinGroupCall();
       } else {
         this.refresh("both");
@@ -3426,6 +3428,7 @@ class CandidElement extends HTMLElement {
         method: "POST",
         body: JSON.stringify({ active: !!active }),
       });
+      if (this.state) this.state.session = { ...(this.state.session || {}), active: !!active };
     } catch {
       /* the next start or hang up retries */
     }
