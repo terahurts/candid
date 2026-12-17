@@ -130,11 +130,25 @@ export async function activate(context) {
     const chat = await runtime.persistence.getChat(chatId);
     const characterId = (chat?.characterIds || [])[0] || null;
     const personaId = chat?.personaId || null;
+    const personaCharacterId = chat?.personaCharacterId || null;
     const characters = characterId ? await runtime.resources.getCharacters([characterId]) : [];
-    const personas = personaId ? await runtime.resources.listPersonas() : [];
     const character = characters.find((row) => row.id === characterId) || null;
-    const persona = personas.find((row) => row.id === personaId) || null;
-    return { chat, character, persona, characterId, personaId };
+    const persona = await personaRowFor(chat);
+    return { chat, character, persona, characterId, personaId: personaId || personaCharacterId };
+  }
+
+  /** The chat's persona is either a real persona card or a character played as one. */
+  async function personaRowFor(chat) {
+    if (chat?.personaId) {
+      const personas = await runtime.resources.listPersonas().catch(() => []);
+      return personas.find((row) => row.id === chat.personaId) || null;
+    }
+    if (chat?.personaCharacterId) {
+      const rows = await runtime.resources.getCharacters([chat.personaCharacterId]).catch(() => []);
+      const row = rows.find((entry) => entry.id === chat.personaCharacterId) || null;
+      return row ? { ...row, __fromCharacter: true } : null;
+    }
+    return null;
   }
 
   function characterInfo(row) {
@@ -161,6 +175,20 @@ export async function activate(context) {
   }
 
   function personaInfo(row) {
+    if (row?.__fromCharacter) {
+      const c = characterInfo(row);
+      return {
+        id: c.id,
+        name: c.name,
+        baseAppearance: c.baseAppearance,
+        overrideAppearance: c.overrideAppearance,
+        overrideEnabled: c.overrideEnabled,
+        avatarPath: c.avatarPath,
+        sheetImageId: c.sheetImageId,
+        wardrobe: c.wardrobe,
+        fromCharacter: true,
+      };
+    }
     // Capability API rows put the whole card under `data`, exactly as characters do,
     // so reading the flat fields silently yields an empty "You".
     const data = typeof row?.data === "string" ? JSON.parse(row.data) : row?.data || {};
@@ -802,9 +830,7 @@ export async function activate(context) {
         const inactive = new Set(Array.isArray(meta.inactiveCharacterIds) ? meta.inactiveCharacterIds : []);
         const list = await participantRows(chatId);
         const firstId = firstIdOf(list);
-        const personaRow = chat.personaId
-          ? (await runtime.resources.listPersonas().catch(() => [])).find((p) => p.id === chat.personaId) || null
-          : null;
+        const personaRow = await personaRowFor(chat);
         const participants = list.map(({ id, info }) => {
           const frame = session.participants?.[id]?.frame || (id === firstId ? session.frames?.character : null) || null;
           return {
@@ -838,14 +864,12 @@ export async function activate(context) {
         const settings = { ...session.settings, ...(req.body?.settings || {}) };
         const list = await participantRows(chatId);
         const firstId = firstIdOf(list);
-        const personaRow = chat.personaId
-          ? (await runtime.resources.listPersonas().catch(() => [])).find((p) => p.id === chat.personaId) || null
-          : null;
+        const personaRow = await personaRowFor(chat);
         const persona = personaRow ? personaInfo(personaRow) : null;
         const recent = await recentMessages(chatId);
         const allMessages = await runtime.persistence.listMessages(chatId).catch(() => []);
         const firstScene = !allMessages.some((m) => m.role === "assistant");
-        const personaWardrobe = await wardrobeFor(chat.personaId || null, chatId);
+        const personaWardrobe = await wardrobeFor(chat.personaId || chat.personaCharacterId || null, chatId);
         const pActive = activeOfWardrobe(personaWardrobe);
         const pText = itemTextOf(personaWardrobe);
         const personaSeen = session.settings?.yourWardrobeSeenId;
@@ -1174,5 +1198,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.154" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.155" };
 }

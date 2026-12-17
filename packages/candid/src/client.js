@@ -3995,7 +3995,11 @@ class CandidElement extends HTMLElement {
     const refs = [];
     if (s.yourRef !== "off") {
       let primary = null;
-      const sheet = await this.sheetUrl("persona", info.id, info.sheetImageId || (await this.personaSheetId(info)));
+      const sheet = await this.sheetUrl(
+        info.fromCharacter ? "character" : "persona",
+        info.id,
+        info.sheetImageId || (await this.personaSheetId(info)),
+      );
       if (s.yourRef === "sheet" && sheet) primary = await this.dataUrl(sheet, 768);
       if (!primary) primary = await this.dataUrl(info.avatarPath, 768);
       if (primary) refs.push(primary);
