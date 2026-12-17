@@ -1420,6 +1420,7 @@ class CandidElement extends HTMLElement {
       await this.loadStyleProfiles();
       this.state.frames = data.session.frames || { character: null, persona: null };
       this.state.lastAssistantCount = data.session.lastFrameAssistantCount || 0;
+      this._callJoined = !!data.session.active;
       await this.loadGroup();
       const chatName = this.isGroup() ? data.chat?.name || "Candid" : data.character?.name || data.chat?.name || "Candid";
       $("title", this._overlay).textContent = chatName;
@@ -1735,9 +1736,10 @@ class CandidElement extends HTMLElement {
       await this.saveSettings();
       void this.setCallActive(true);
       if (this.isGroup()) {
-        // _callLive is true whenever the overlay is open, so only the server's
-        // own active flag says whether the call has already been joined.
-        if (this.state.session?.active) this.refreshGroupAll();
+        // Opening the overlay marks the call active; only _callJoined (set by a
+        // completed join, or found active when the overlay loaded) means the
+        // participants are actually in the call.
+        if (this._callJoined) this.refreshGroupAll();
         else this.joinGroupCall();
       } else {
         this.refresh("both");
@@ -1761,6 +1763,7 @@ class CandidElement extends HTMLElement {
     });
     $("hangup", this._overlay).addEventListener("click", async () => {
       this._joinAbort = true;
+      this._callJoined = false;
       this.stopGroupWatch();
       $("trigger-menu", this._overlay)?.classList.remove("show");
       if (this.isGroup()) {
@@ -2891,6 +2894,7 @@ class CandidElement extends HTMLElement {
         return;
       }
     }
+    this._callJoined = true;
     const list = this.state.group.participants.map((p) => p.id);
     if (!list.includes(this.state.activeId)) this.state.activeId = list[0];
     const others = list.filter((id) => id !== this.state.activeId);
@@ -3217,6 +3221,7 @@ class CandidElement extends HTMLElement {
     try {
       const data = await api(`/api/candid/context/${encodeURIComponent(chatId)}`);
       this._callLive = !!data?.session?.active;
+      if (this.isGroup()) this._callJoined = !!data?.session?.active;
       ask = !!data?.session?.settings?.askToAccept;
       this.renderLauncherIcon();
     } catch {
