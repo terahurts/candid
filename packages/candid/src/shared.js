@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = {
   chatWidth: null,
   framePoint: null,
   pipPoint: null,
+  groupStripPoint: null,
   framing: "auto",
   customFraming: "",
   size: "720",

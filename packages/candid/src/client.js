@@ -288,6 +288,118 @@ class CandidElement extends HTMLElement {
     pip.style.top = `${Math.round(y)}px`;
     pip.style.right = "auto";
     pip.style.bottom = "auto";
+    this.positionGroupStrip();
+  }
+
+  positionGroupStrip() {
+    const strip = $("group-strip", this._overlay);
+    const video = this._overlay?.querySelector(".video");
+    if (!strip || !video) return;
+    if (this._draggingEl === strip) return;
+    const point = this.state.settings?.groupStripPoint;
+    if (!point || !strip.classList.contains("show")) {
+      if (!point) {
+        strip.style.left = "";
+        strip.style.top = "";
+        strip.style.right = "";
+        strip.style.bottom = "";
+      }
+      return;
+    }
+    const pane = video.getBoundingClientRect();
+    const x = Math.min(Math.max(Number(point.x) || 0, 0), Math.max(0, pane.width - strip.offsetWidth));
+    const y = Math.min(Math.max(Number(point.y) || 0, 0), Math.max(0, pane.height - strip.offsetHeight));
+    strip.style.left = `${Math.round(x)}px`;
+    strip.style.top = `${Math.round(y)}px`;
+    strip.style.right = "auto";
+    strip.style.bottom = "auto";
+  }
+
+  /** Drag the row of other participants anywhere in the video area; a click on a tile still focuses it. */
+  makeGroupStripDraggable(el) {
+    if (!el) return;
+    let drag = null;
+    el.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const rect = el.getBoundingClientRect();
+      drag = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false, id: event.pointerId };
+    });
+    el.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 4) {
+        drag.moved = true;
+        this._draggingEl = el;
+        el.classList.add("dragging");
+        try {
+          el.setPointerCapture(drag.id);
+        } catch {
+          /* synthetic pointer */
+        }
+      }
+      if (!drag.moved) return;
+      event.preventDefault();
+      const video = this._overlay?.querySelector(".video");
+      if (!video) return;
+      const pane = video.getBoundingClientRect();
+      const left = Math.min(Math.max(drag.left + dx - pane.left, 0), Math.max(0, pane.width - el.offsetWidth));
+      const top = Math.min(Math.max(drag.top + dy - pane.top, 0), Math.max(0, pane.height - el.offsetHeight));
+      el.style.left = `${Math.round(left)}px`;
+      el.style.top = `${Math.round(top)}px`;
+      el.style.right = "auto";
+      el.style.bottom = "auto";
+    });
+    const end = () => {
+      if (!drag) return;
+      const moved = drag.moved;
+      drag = null;
+      this._draggingEl = null;
+      el.classList.remove("dragging");
+      if (!moved) return;
+      this._stripDragged = true;
+      setTimeout(() => {
+        this._stripDragged = false;
+      }, 50);
+      this.state.settings.groupStripPoint = {
+        x: Number.parseInt(el.style.left, 10) || 0,
+        y: Number.parseInt(el.style.top, 10) || 0,
+      };
+      void this.saveSettings();
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  }
+
+  renderTriggerMenu() {
+    if (!this._overlay) return;
+    const button = $("trigger-char", this._overlay);
+    const menu = $("trigger-menu", this._overlay);
+    if (!button || !menu) return;
+    if (!this.isGroup()) {
+      button.style.display = "none";
+      menu.classList.remove("show");
+      menu.innerHTML = "";
+      return;
+    }
+    button.style.display = "";
+    button.disabled = Boolean(this._joining);
+    menu.innerHTML = "";
+    const title = document.createElement("div");
+    title.className = "trigger-title";
+    title.textContent = "Ask who to reply";
+    menu.appendChild(title);
+    for (const p of this.state.group.participants) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = p.name + (p.muted ? " (muted)" : "");
+      b.disabled = Boolean(p.muted) || Boolean(this._joining) || this.state.streaming;
+      b.addEventListener("click", () => {
+        menu.classList.remove("show");
+        void this.triggerCharacter(p.id);
+      });
+      menu.appendChild(b);
+    }
   }
 
   /** ME's own peek-prompt route: the saved request for a reply, or the current context. */
@@ -888,8 +1000,15 @@ class CandidElement extends HTMLElement {
         #candid-overlay .frame-handle.show { display: flex; }
         #candid-overlay .frame-handle::after { content: "⤡"; font-size: 13px; line-height: 1; }
         #candid-overlay .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); }
-        #candid-overlay .group-strip { position: absolute; left: 12px; bottom: 12px; z-index: 4; display: none; gap: 8px; }
+        #candid-overlay .group-strip { position: absolute; left: 16px; bottom: 70px; z-index: 4; display: none; gap: 8px; cursor: grab; touch-action: none; user-select: none; }
         #candid-overlay .group-strip.show { display: flex; }
+        #candid-overlay .group-strip.dragging { cursor: grabbing; }
+        #candid-overlay .group-tile { user-select: none; -webkit-user-drag: none; }
+        #candid-overlay .trigger-menu { position: absolute; right: 12px; bottom: 70px; z-index: 9; display: none; flex-direction: column; gap: 4px; padding: 6px; border-radius: 12px; background: rgba(12,12,18,.96); border: 1px solid rgba(255,255,255,.14); min-width: 180px; }
+        #candid-overlay .trigger-menu.show { display: flex; }
+        #candid-overlay .trigger-menu button { text-align: left; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(20,20,28,.9); color: #fff; font-size: 12px; }
+        #candid-overlay .trigger-menu button:hover { border-color: rgba(255,255,255,.4); }
+        #candid-overlay .trigger-menu .trigger-title { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.5); padding: 2px 4px; }
         #candid-overlay .group-tile { width: 104px; height: 138px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.18); background: #14141c; cursor: pointer; position: relative; padding: 0; }
         #candid-overlay .group-tile:hover { border-color: rgba(255,255,255,.5); }
         #candid-overlay .group-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -976,6 +1095,8 @@ class CandidElement extends HTMLElement {
         #candid-overlay .icon.danger { border-color: rgba(248,113,113,.45); color: #fca5a5; }
         #candid-overlay .composer textarea { flex: 1; min-height: 44px; max-height: 320px; resize: none; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: #14141c; color: #fff; padding: 11px 12px; font: 14px/1.4 system-ui, sans-serif; }
         #candid-overlay .send { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #f43f5e; color: #fff; font-weight: 700; }
+        #candid-overlay .trigger { height: 44px; padding: 0 12px; border: 1px solid rgba(255,255,255,.2); border-radius: 12px; background: #14141c; color: #fff; font-size: 13px; }
+        #candid-overlay .trigger:hover { border-color: rgba(255,255,255,.45); }
         #candid-overlay .stop { height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #334155; color: #fff; font-weight: 700; }
         #candid-overlay .confirm { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.62); }
         #candid-overlay .confirm-card { width: min(420px, 100%); background: #14141c; border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
@@ -1125,7 +1246,7 @@ class CandidElement extends HTMLElement {
             </div>
           </div>
           <div class="transcript" id="transcript"></div>
-          <div class="composer"><div class="grip" id="input-grip" title="Drag up or down to resize the message box"></div><textarea id="input" rows="1" placeholder="Say something..."></textarea><button class="stop" id="stop" style="display:none">Stop</button><button class="send" id="send">Send</button></div>
+          <div class="composer"><div class="grip" id="input-grip" title="Drag up or down to resize the message box"></div><textarea id="input" rows="1" placeholder="Say something..."></textarea><button class="stop" id="stop" style="display:none">Stop</button><button class="trigger" id="trigger-char" style="display:none" title="Ask one character to reply" aria-label="Trigger a character reply">Ask</button><button class="send" id="send">Send</button></div><div class="trigger-menu" id="trigger-menu"></div>
         </aside>
       </div>
       <div class="setup" id="setup">
@@ -1450,6 +1571,13 @@ class CandidElement extends HTMLElement {
     this.makeDraggable($("frame-box", this._overlay), "framePoint", () => this.positionFrame());
     const pip = this._overlay.querySelector(".pip");
     this.makeDraggable(pip, "pipPoint", () => this.positionPip());
+    const strip = $("group-strip", this._overlay);
+    this.makeGroupStripDraggable(strip);
+    $("trigger-char", this._overlay)?.addEventListener("click", () => {
+      const menu = $("trigger-menu", this._overlay);
+      if (!menu) return;
+      menu.classList.toggle("show");
+    });
     pip?.addEventListener("dragstart", (event) => event.preventDefault());
     pip?.querySelectorAll("img").forEach((img) => {
       img.draggable = false;
@@ -1605,6 +1733,7 @@ class CandidElement extends HTMLElement {
     $("hangup", this._overlay).addEventListener("click", async () => {
       this._joinAbort = true;
       this.stopGroupWatch();
+      $("trigger-menu", this._overlay)?.classList.remove("show");
       if (this.isGroup()) {
         await api(`/api/candid/group/restore/${encodeURIComponent(this.state.chatId)}`, {
           method: "POST",
@@ -3223,6 +3352,7 @@ class CandidElement extends HTMLElement {
     if (!this.isGroup()) {
       strip.classList.remove("show");
       strip.innerHTML = "";
+      this.renderTriggerMenu();
       return;
     }
     strip.classList.add("show");
@@ -3250,10 +3380,15 @@ class CandidElement extends HTMLElement {
       nm.className = "group-name";
       nm.textContent = p.name + (p.muted ? " (muted)" : "");
       tile.appendChild(nm);
-      tile.addEventListener("click", () => this.setGroupActive(p.id));
+      tile.addEventListener("click", () => {
+        if (this._stripDragged) return;
+        this.setGroupActive(p.id);
+      });
       strip.appendChild(tile);
     }
     this.showActiveFrame();
+    this.renderTriggerMenu();
+    this.positionGroupStrip();
   }
 
   setGroupActive(id) {
