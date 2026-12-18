@@ -1459,6 +1459,7 @@ class CandidElement extends HTMLElement {
       const messages = await api(`/api/chats/${encodeURIComponent(chatId)}/messages`).catch(() => []);
       this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
       this.renderMessages();
+      this.scanActionMessages(true);
       this.setFrames();
       void this.checkFrameRequest();
       if (!data.session?.setupDone) this.state.setupOpen = !this.state.frames.character;
@@ -2605,6 +2606,82 @@ class CandidElement extends HTMLElement {
     }
   }
 
+  /** Any `=...=` in a message: `=action=` on a character reply asks for a new frame. */
+  extractActions(text) {
+    const found = [];
+    for (const match of String(text || "").matchAll(/=([^=\n]{1,400})/g)) {
+      const value = match[1].trim();
+      if (value) found.push(value);
+    }
+    return found;
+  }
+
+  /** Notice a new `=action=` in an assistant reply and draw her doing it. */
+  scanActionMessages(initial = false) {
+    if (!this.state?.chatId) return;
+    const messages = Array.isArray(this.state.messages) ? this.state.messages : [];
+    const latest = [...messages].reverse().find((m) => m.role === "assistant" && this.extractActions(m.content).length);
+    if (initial) {
+      this._lastActionMessageId = latest?.id || null;
+      return;
+    }
+    if (!latest) return;
+    if (this._lastActionMessageId === undefined) {
+      this._lastActionMessageId = latest.id;
+      return;
+    }
+    if (this._lastActionMessageId === latest.id) return;
+    this._lastActionMessageId = latest.id;
+    const action = this.extractActions(latest.content).join("; ");
+    const characterId = this.isGroup() ? latest.characterId || this.state.activeId : null;
+    void this.applyActionAndDraw(action, characterId);
+  }
+
+  async applyActionAndDraw(action, characterId) {
+    if (!action || this.state.busy || this.state.streaming || this._joining) {
+      if (action) this._pendingAction = { action, characterId };
+      return;
+    }
+    const chatId = this.state.chatId;
+    const active = !this.isGroup() || !characterId || characterId === this.state.activeId;
+    const poseEl = this._overlay?.querySelector('[data-state="her-pose"]');
+    if (active && poseEl) {
+      poseEl.value = action;
+      poseEl.dataset.dirty = "1";
+    }
+    if (this.isGroup() && characterId) {
+      const cur = this.state.groupBriefs?.[characterId] || {};
+      this.state.groupBriefs = { ...(this.state.groupBriefs || {}), [characterId]: { ...cur, pose: action } };
+    } else if (this.state.session?.brief?.character) {
+      this.state.session.brief = {
+        ...this.state.session.brief,
+        character: { ...this.state.session.brief.character, pose: action },
+      };
+    }
+    this.setStatus("They are moving...");
+    try {
+      await api(`/api/candid/state/${encodeURIComponent(chatId)}`, {
+        method: "POST",
+        body: JSON.stringify({ side: "character", characterId: this.isGroup() ? characterId : undefined, pose: action }),
+      });
+    } catch {
+      /* the snapshot will still carry the pose box */
+    }
+    try {
+      if (this.isGroup()) await this.redrawParticipant(characterId || this.state.activeId);
+      else await this.refresh("char");
+    } catch {
+      /* the next refresh picks the pose up */
+    }
+  }
+
+  consumePendingAction() {
+    const pending = this._pendingAction;
+    if (!pending || this.state.busy || this.state.streaming || this._joining) return;
+    this._pendingAction = null;
+    void this.applyActionAndDraw(pending.action, pending.characterId);
+  }
+
   /** Any `=...=` in the message is an instruction for one persona render. */
   parseInstruction(text) {
     const found = [];
@@ -2819,6 +2896,9 @@ class CandidElement extends HTMLElement {
     this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
     this.renderMessages();
     HOST?.queryClient?.invalidateQueries?.({ queryKey: ["chats", "messages", this.state.chatId] });
+    this.scanActionMessages();
+    this.renderCadence();
+    void this.maybeCadence();
     // The character can ask for a new angle with a conversation command; pick
     // the request up as soon as the reply that carried it has landed.
     void this.checkFrameRequest();
@@ -2833,7 +2913,20 @@ class CandidElement extends HTMLElement {
       });
       if (!result?.pending) return;
       this.setStatus("They asked for a new frame...");
-      if (!this.state.setupOpen) await this.refresh("char");
+      if (!this.state.setupOpen && result.action) {
+        let action = String(result.action).trim();
+        if (action.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(action);
+            action = String(parsed.action || parsed.pose || parsed.description || "").trim();
+          } catch {
+            /* use the raw payload as the action */
+          }
+        }
+        await this.applyActionAndDraw(action, null);
+      } else if (!this.state.setupOpen) {
+        await this.refresh("char");
+      }
     } catch {
       /* the call keeps working if the check fails */
     }
@@ -3454,8 +3547,10 @@ class CandidElement extends HTMLElement {
       const messages = await api(`/api/chats/${encodeURIComponent(chatId)}/messages`);
       this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
       this.renderMessages();
+      this.scanActionMessages();
       this.renderCadence();
       void this.maybeCadence();
+      void this.checkFrameRequest();
     } catch {
       /* the next open reloads anyway */
     }
@@ -4301,6 +4396,7 @@ class CandidElement extends HTMLElement {
         /* the director is best effort; the next draw still starts from the boxes */
       }
     }
+    this.consumePendingAction();
   }
 
   /** A hand edit is the new state, not a pin: the tracker carries on from it. */

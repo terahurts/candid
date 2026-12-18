@@ -28,6 +28,7 @@ const defaultSession = (chatId) => ({
   imageConnectionId: null,
   conversationConnectionId: null,
   pendingFrameRequest: false,
+  pendingFrameAction: null,
   pendingCallRequest: null,
   stateRev: 0,
   briefMsgKey: null,
@@ -797,8 +798,8 @@ export async function activate(context) {
         const { chatId } = req.params;
         const session = await getSession(chatId);
         if (!session.pendingFrameRequest) return reply.send({ pending: false });
-        await saveSession(chatId, { ...session, pendingFrameRequest: false });
-        return reply.send({ pending: true });
+        await saveSession(chatId, { ...session, pendingFrameRequest: false, pendingFrameAction: null });
+        return reply.send({ pending: true, action: session.pendingFrameAction || null });
       });
 
       router.post("/settings/:chatId", async (req, reply) => {
@@ -989,6 +990,17 @@ export async function activate(context) {
         const pPicked = Boolean(itemTextOf(personaWardrobe) && pActive && pSeen && pActive !== pSeen);
         if (cPicked) currentChar.outfit = itemTextOf(charWardrobe);
         if (pPicked) currentPersona.outfit = itemTextOf(personaWardrobe);
+        const extractAction = (value) => {
+          const found = [];
+          for (const match of String(value || "").matchAll(/=([^=\n]{1,400})/g)) {
+            const text = match[1].trim();
+            if (text) found.push(text);
+          }
+          return found.join("; ");
+        };
+        const latestAssistant = [...relevant].reverse().find((m) => m.role === "assistant" && (!grouped || !m.characterId || m.characterId === targetId));
+        const latestAction = latestAssistant ? extractAction(latestAssistant.content) : "";
+        if (latestAction) currentChar.pose = latestAction;
         const settings = {
           ...(session.settings || {}),
           initialLocation: "",
@@ -1427,9 +1439,10 @@ export async function activate(context) {
     tags: ["video_frame"],
     description:
       "Make a physical move on camera. Any visible action you take must be written wrapped in single equals signs, like this: =she pushes her chair back and stands=. The picture after the equals signs is what the camera shows: your body, pose and what you are doing. Never describe a camera-visible action as plain prose: if you stand, sit, turn, lean, pick something up or move around, that action must be inside =...= or no new picture is drawn. If the user asks you to do something, or tells you to move, change pose, show them something or act something out, do the physical action yourself in that same reply and put it inside =...=; do not just say you will do it, agree to it, or promise it. Only write your own actions, never the other person's, and never mention the command or its tags.",
-    async handler({ chatId }) {
+    async handler({ chatId, payload }) {
       const session = await getSession(chatId);
-      await saveSession(chatId, { ...session, pendingFrameRequest: true });
+      const cleaned = typeof payload === "string" && payload.trim() && payload.trim() !== "{}" ? payload.trim() : null;
+      await saveSession(chatId, { ...session, pendingFrameRequest: true, pendingFrameAction: cleaned });
       return { handled: true, silent: true };
     },
   });
@@ -1441,5 +1454,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.161" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.162" };
 }
