@@ -2932,7 +2932,6 @@ class CandidElement extends HTMLElement {
    *  the user get a fresh frame; nobody is muted, unmuted or asked to reply. */
   async refreshGroupAll() {
     if (!this.isGroup() || this.state.busy || this._joining) return;
-    await this.flushStateEdits();
     const data = this.state.context;
     if (!data?.imageConnectionId) {
       this.setStatus("No image model set for this chat.");
@@ -2947,16 +2946,14 @@ class CandidElement extends HTMLElement {
     try {
       let briefs = this.state.groupBriefs || {};
       let personaBrief = this.state.groupPersonaBrief || this.state.session?.personaBrief || null;
+      let rev = null;
       try {
-        const res = await api(`/api/candid/group/brief/${encodeURIComponent(this.state.chatId)}`, {
-          method: "POST",
-          body: JSON.stringify({ settings: this.state.settings }),
-        });
-        briefs = res.briefs || briefs;
-        personaBrief = res.personaBrief || personaBrief;
+        const snap = await this.pushSnapshot();
+        rev = snap?.rev ?? null;
+        if (snap?.participantBrief) briefs = { ...briefs, [this.state.activeId]: snap.participantBrief };
+        if (snap?.personaBrief) personaBrief = snap.personaBrief;
         this.state.groupBriefs = briefs;
         this.state.groupPersonaBrief = personaBrief;
-        this.showTrackedState({ character: briefs[this.state.activeId] || null, persona: personaBrief });
       } catch {
         /* draw from the last known briefs */
       }
@@ -2973,6 +2970,7 @@ class CandidElement extends HTMLElement {
       }
       this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
       this.setStatus("Frames updated.");
+      if (rev) void this.afterDraw(rev, list);
     } finally {
       this.state.busy = false;
       for (const id of ["refresh", "refresh-char", "refresh-user", "settings", "start"]) {
@@ -3049,16 +3047,14 @@ class CandidElement extends HTMLElement {
       this.renderGroup();
       let briefs = this.state.groupBriefs || {};
       let personaBrief = this.state.session?.personaBrief || null;
+      let rev = null;
       try {
-        const res = await api(`/api/candid/group/brief/${chatId}`, {
-          method: "POST",
-          body: JSON.stringify({ settings: this.state.settings }),
-        });
-        briefs = res.briefs || briefs;
-        personaBrief = res.personaBrief || personaBrief;
+        const snap = await this.pushSnapshot();
+        rev = snap?.rev ?? null;
+        if (snap?.participantBrief) briefs = { ...briefs, [this.state.activeId]: snap.participantBrief };
+        if (snap?.personaBrief) personaBrief = snap.personaBrief;
         this.state.groupBriefs = briefs;
         this.state.groupPersonaBrief = personaBrief;
-        this.showTrackedState({ character: briefs[this.state.activeId] || null, persona: personaBrief });
       } catch {
         /* joining still works without a fresh brief */
       }
@@ -3091,6 +3087,7 @@ class CandidElement extends HTMLElement {
         this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
         this.setStatus("Everyone has joined.");
         this.startGroupWatch();
+        if (rev) void this.afterDraw(rev, all);
       }
     } finally {
       this._joining = false;
@@ -3148,9 +3145,6 @@ class CandidElement extends HTMLElement {
 
   async refreshGroup(which) {
     if (this.state.busy) return;
-    // A blur/change handler may still be on its way when the button is clicked:
-    // save any pending box edits first so the new brief starts from them.
-    await this.flushStateEdits();
     const data = this.state.context;
     if (!data?.imageConnectionId) {
       this.setStatus("No image model set for this chat.");
@@ -3165,18 +3159,16 @@ class CandidElement extends HTMLElement {
     try {
       let briefs = this.state.groupBriefs || {};
       let personaBrief = this.state.session?.personaBrief || null;
+      let rev = null;
       try {
-        const res = await api(`/api/candid/group/brief/${encodeURIComponent(this.state.chatId)}`, {
-          method: "POST",
-          body: JSON.stringify({ settings: this.state.settings }),
-        });
-        briefs = res.briefs || briefs;
-        personaBrief = res.personaBrief || personaBrief;
+        const snap = await this.pushSnapshot();
+        rev = snap?.rev ?? null;
+        if (snap?.participantBrief) briefs = { ...briefs, [this.state.activeId]: snap.participantBrief };
+        if (snap?.personaBrief) personaBrief = snap.personaBrief;
         this.state.groupBriefs = briefs;
         this.state.groupPersonaBrief = personaBrief;
-        this.showTrackedState({ character: briefs[this.state.activeId] || null, persona: personaBrief });
       } catch {
-        /* the frame still draws without a fresh brief */
+        /* the frame still draws without a fresh snapshot */
       }
       const activeId = this.state.activeId;
       if (which !== "user") {
@@ -3188,6 +3180,7 @@ class CandidElement extends HTMLElement {
       this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
       this._drawing = { character: null, persona: null };
       this.setStatus("Frames updated.");
+      if (rev) void this.afterDraw(rev, [activeId]);
     } catch (error) {
       this._drawing = { character: null, persona: null };
       this.setStatus("Frame failed: " + error.message);
@@ -3204,7 +3197,6 @@ class CandidElement extends HTMLElement {
   async refresh(which) {
     if (this.state.busy) return;
     if (this.isGroup()) return this.refreshGroup(which);
-    await this.flushStateEdits();
     const data = this.state.context;
     if (!data?.imageConnectionId) {
       this.setStatus("No image model set for this chat.");
@@ -3220,16 +3212,14 @@ class CandidElement extends HTMLElement {
     $("refresh-cancel", this._overlay).style.display = "";
     try {
       let brief = this.state.session?.brief || null;
+      let rev = null;
       try {
-        const briefRes = await api(`/api/candid/brief/${encodeURIComponent(this.state.chatId)}`, {
-          method: "POST",
-          body: JSON.stringify({ settings: this.state.settings }),
-        });
-        brief = briefRes.brief;
-        this.state.session.brief = brief;
+        const snap = await this.pushSnapshot();
+        rev = snap?.rev ?? null;
+        brief = snap?.brief || brief;
         this.showTrackedState(brief);
       } catch {
-        /* the image prompt still works without a director brief */
+        /* the image prompt still works from the last known brief */
       }
       // Their view changes with the conversation; yours only changes when the chat
       // gives you something to do or your own look/camera changes.
@@ -3241,6 +3231,7 @@ class CandidElement extends HTMLElement {
       this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
       this._drawing = { character: null, persona: null };
       this.setStatus("Frames updated.");
+      if (rev) void this.afterDraw(rev, [null]);
     } catch (error) {
       this._drawing = { character: null, persona: null };
       this.setStatus("Frame failed: " + error.message);
@@ -3900,18 +3891,18 @@ class CandidElement extends HTMLElement {
     this._speakerBusy = true;
     try {
       let briefs = this.state.groupBriefs || {};
+      let rev = null;
       try {
-        const res = await api(`/api/candid/group/brief/${encodeURIComponent(this.state.chatId)}`, {
-          method: "POST",
-          body: JSON.stringify({ settings: this.state.settings }),
-        });
-        briefs = res.briefs || briefs;
+        const snap = await this.pushSnapshot();
+        rev = snap?.rev ?? null;
+        if (snap?.participantBrief) briefs = { ...briefs, [this.state.activeId]: snap.participantBrief };
         this.state.groupBriefs = briefs;
       } catch {
         /* draw from the last known brief */
       }
       this.setStatus(`Redrawing ${entry.name}...`);
       await this.renderCharacter({ character: briefs[id] || null }, id);
+      if (rev) void this.afterDraw(rev, [id]);
     } catch (error) {
       this.setStatus(`${entry.name} could not be redrawn: ${error.message}`);
     } finally {
@@ -3927,13 +3918,12 @@ class CandidElement extends HTMLElement {
     try {
       let briefs = this.state.groupBriefs || {};
       let personaBrief = this.state.groupPersonaBrief || null;
+      let rev = null;
       try {
-        const res = await api(`/api/candid/group/brief/${encodeURIComponent(this.state.chatId)}`, {
-          method: "POST",
-          body: JSON.stringify({ settings: this.state.settings }),
-        });
-        briefs = res.briefs || briefs;
-        personaBrief = res.personaBrief || personaBrief;
+        const snap = await this.pushSnapshot();
+        rev = snap?.rev ?? null;
+        if (snap?.participantBrief) briefs = { ...briefs, [this.state.activeId]: snap.participantBrief };
+        if (snap?.personaBrief) personaBrief = snap.personaBrief;
         this.state.groupBriefs = briefs;
         this.state.groupPersonaBrief = personaBrief;
       } catch {
@@ -3945,6 +3935,7 @@ class CandidElement extends HTMLElement {
         await this.renderCharacter({ character: briefs[id] || null }, id).catch(() => null);
       }
       this.state.lastAssistantCount = this.state.messages.filter((m) => m.role === "assistant").length;
+      if (rev) void this.afterDraw(rev, list);
     } finally {
       this._speakerBusy = false;
     }
@@ -4222,6 +4213,96 @@ class CandidElement extends HTMLElement {
     await this.pushTrackedState("user").catch(() => null);
   }
 
+  /** Read the visible boxes as the state to draw with. The boxes are the truth pre-draw. */
+  captureBoxState() {
+    const box = (key) => this._overlay?.querySelector(`[data-state="${key}"]`)?.value ?? "";
+    return {
+      character: { outfit: box("initial-outfit"), location: box("initial-location"), pose: box("her-pose") },
+      persona: { outfit: box("your-outfit-text"), location: box("your-location"), pose: box("your-pose") },
+    };
+  }
+
+  /** Save the box snapshot with a new revision; the returned brief is exactly what gets drawn. */
+  async pushSnapshot() {
+    const chatId = this.state?.chatId || this._props?.chatId;
+    if (!chatId || !this._overlay) return null;
+    const captured = this.captureBoxState();
+    const res = await api(`/api/candid/snapshot/${encodeURIComponent(chatId)}`, {
+      method: "POST",
+      body: JSON.stringify({
+        characterId: this.isGroup() ? this.state.activeId : undefined,
+        ...captured,
+      }),
+    });
+    if (res?.rev) this.state.stateRev = res.rev;
+    if (res?.brief) {
+      this.state.session = {
+        ...(this.state.session || {}),
+        brief: res.brief,
+        personaBrief: res.personaBrief || res.brief?.persona || this.state.session?.personaBrief,
+      };
+    }
+    if (this.isGroup()) {
+      const active = this.state.activeId;
+      if (res?.participantBrief) {
+        this.state.groupBriefs = { ...(this.state.groupBriefs || {}), [active]: res.participantBrief };
+      }
+      if (res?.personaBrief) this.state.groupPersonaBrief = res.personaBrief;
+    }
+    const capturedByKey = {
+      "initial-outfit": captured.character.outfit,
+      "initial-location": captured.character.location,
+      "her-pose": captured.character.pose,
+      "your-outfit-text": captured.persona.outfit,
+      "your-location": captured.persona.location,
+      "your-pose": captured.persona.pose,
+    };
+    for (const el of this._overlay.querySelectorAll("[data-state]")) {
+      const key = el.dataset.state;
+      if (el.dataset.dirty !== "1") continue;
+      if (capturedByKey[key] !== undefined && el.value === capturedByKey[key]) delete el.dataset.dirty;
+    }
+    return res;
+  }
+
+  /** After the frame: run the director for next time only if nobody edited since the snapshot. */
+  async afterDraw(rev, ids = [null]) {
+    if (!rev) return;
+    const chatId = this.state?.chatId || this._props?.chatId;
+    if (!chatId) return;
+    for (const rawId of ids) {
+      const id = this.isGroup() ? rawId || this.state.activeId : null;
+      try {
+        const res = await api(`/api/candid/after-draw/${encodeURIComponent(chatId)}`, {
+          method: "POST",
+          body: JSON.stringify({ rev, characterId: id || undefined }),
+        });
+        if (!res || res.skipped) continue;
+        if (res.brief) {
+          this.state.session = {
+            ...(this.state.session || {}),
+            brief: res.brief,
+            personaBrief: res.personaBrief || res.brief?.persona || this.state.session?.personaBrief,
+          };
+        }
+        if (this.isGroup()) {
+          if (res.characterBrief && id) {
+            this.state.groupBriefs = { ...(this.state.groupBriefs || {}), [id]: res.characterBrief };
+          }
+          if (res.personaBrief) this.state.groupPersonaBrief = res.personaBrief;
+          this.showTrackedState({
+            character: this.state.groupBriefs?.[this.state.activeId] || null,
+            persona: this.state.groupPersonaBrief || res.personaBrief || null,
+          });
+        } else {
+          this.showTrackedState(res.brief);
+        }
+      } catch {
+        /* the director is best effort; the next draw still starts from the boxes */
+      }
+    }
+  }
+
   /** A hand edit is the new state, not a pin: the tracker carries on from it. */
   async pushTrackedState(side) {
     const chatId = this.state?.chatId || this._props?.chatId;
@@ -4251,9 +4332,16 @@ class CandidElement extends HTMLElement {
         this.state.groupPersonaBrief = res.brief.persona;
         this.state.session = { ...(this.state.session || {}), personaBrief: res.brief.persona };
       }
-      for (const el of this._overlay.querySelectorAll("[data-state]")) delete el.dataset.dirty;
+      const sent = {};
+      if (body.outfit !== undefined) sent[side === "character" ? "initial-outfit" : "your-outfit-text"] = wants.outfit;
+      if (body.location !== undefined) sent[side === "character" ? "initial-location" : "your-location"] = wants.location;
+      if (body.pose !== undefined) sent[side === "character" ? "her-pose" : "your-pose"] = wants.pose;
+      for (const el of this._overlay.querySelectorAll("[data-state]")) {
+        const key = el.dataset.state;
+        if (sent[key] !== undefined && el.value === sent[key]) delete el.dataset.dirty;
+      }
     } catch {
-      /* the next brief rewrite picks the settings up anyway */
+      /* the next snapshot will send the boxes again */
     }
   }
 
