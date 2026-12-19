@@ -64,6 +64,14 @@ Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existe
 - [x] The chat pane's width drags on the divider between the chat and the video (0.1.64), clamped between 280px and the pane minus 320px, remembered per chat, double click resets. The phone layout keeps its stacked panes and hides the divider.
 - [x] Both images drag to set where they sit (0.1.61): her frame and your PiP move freely, clamped inside the video pane, and the spot is remembered per chat. The PiP paints over her frame, the resize grip still works, and a double click puts either back to its default. The drag is native-image-disabled and survives the layout pass (0.1.60, 0.1.61).
 
+## Cosmetics
+
+- [ ] Add a Candid logo for the agent panel and top bar.
+
+## Updates
+
+- [ ] Bring Candid in line with the other agents' update method: a new update popup showing the version and a mini changelist.
+
 ## Candid chrome
 
 - [x] Candid's main screen buttons sit in the centre of the header (0.1.88), measured against the overlay: actions centre 560, overlay centre 560. On a phone they fall back to the right so the title keeps its room.
