@@ -1,22 +1,11 @@
 # TODO
 
-## Group calls (on hold)
-
-Status: on hold from 07/12/2026. Nothing below is scheduled; the notes stay so the questions are not re-argued from scratch.
-
-- [ ] Decide whether to support group chats at all. If yes: at most five participants including the user; each extra participant drops every character frame to 1/5 resolution, with an option to keep one participant at full size (Zoom/Teams style); frames refresh on that participant's turn rather than all at once.
-- [ ] Test render speed at 1/5 of the main frame resolution, and look for a faster path than five sequential ComfyUI renders (smaller latent, fewer steps, a single batched job, or a lower-quality preview pass).
-- [ ] Should group chat be its own surface, separate from the one-to-one call, rather than another mode inside the same window?
-- [ ] Group layout: one large focused frame, up to four smaller character frames, plus the user's own view. Each small frame carries a button that swaps it into the focused slot.
-- [ ] Redraws for the extra characters run slower than the focused one: focused draws count per extra draw, or extra frames redraw only on a manual tap. Configurable, with a sane default.
-
 ## Group decisions (locked 16/12/2026)
 
 - `individual` mode only; a `merged` chat asks once before switching for the call and restores the old mode on hang-up.
 - Join: placeholder -> render full frame -> unmute -> trigger first reply, per character as each frame lands, active character first.
 - One render size: every character frame at full size, extras CSS-scaled; clicking a panel promotes it with no re-render.
 - Trigger lives on ME's reply bar for now (no overlay button, no @ picker).
-- Sandbox-only development; live stays on the one-to-one build until the group work is signed off.
 
 ## Group build progress (sandbox only)
 
@@ -40,7 +29,6 @@ Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existe
 
 ## Chat awareness
 
-- [ ] Make the character aware, through context, of the `=braces=` markers and what they do, so she can write a view change in a reply and have that frame redraw on demand.
 - [ ] Character redraws must be switchable off by the user: a draw request on every reply will annoy before long. The toggle belongs on the main screen, not buried in settings.
 - [ ] With that toggle off, the `=braced=` text stays in the message and is still rendered italic at 70%, the way a view-change note reads, but nothing is drawn.
 
@@ -90,7 +78,6 @@ Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existe
 - [x] Hang up: a red end-call button in the header closes the call, keeps the agent on the chat and says "Call ended."
 - [x] Hang up ends the call in the prompt context (0.1.86): the session carries an `active` flag, hang up sets it false, and the context line becomes "The call with <name> has ended." instead of claiming a live call. Verified on the sandbox by reading the assembled prompt through `dryRun` with `returnPrompt`: on call, ended, and back on call all read correctly. ME's own peek (`current: true`) does not include package prompt contexts, so use dryRun to inspect it.
 - [x] Starting a call announces it: the live block opens with "You are on a one-to-one video call with <name>." Fixed in 0.1.92 that reopening a call after hanging up did NOT announce it: the overlay opened without the setup sheet, so nothing set `active` back to true. `open()` now marks the call live. Only the red hang-up ends a call (0.1.97): the x button drops back to the chat with the call still live, and the launcher's single button shows a green camera when no call is live and a white play icon when one is, opening or resuming it. Verified end to end through `dryRun`: hang up reads "has ended", reopening reads "You are on a one-to-one video call". Still to decide: whether the notes should also appear as messages in the transcript.
-- [ ] Let the character decide whether to take an incoming call. On the call button, ask her first (one short text-model turn with the recent messages, JSON `{accept, note}`), show her line as a banner, and only open the call and draw frames on yes. Declining costs no renders. Falls back to accepting if the model fails, and sits behind a call setting, default off, so click-to-call stays instant for anyone who does not want the pause.
 - [x] Reply status: three typing dots in the transcript and "She is writing..." in the status line while a reply streams.
 - [x] The chat input resizes vertically by a grip above it, 44px to half the pane, and the height is remembered per chat.
 
