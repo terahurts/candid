@@ -44,7 +44,7 @@ Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existe
 ## Concurrency
 
 - [x] Keep chat usable while a frame is rendering: sending never waits on the image and the composer stays enabled (a reply arrived 4s into a 32s persona render).
-- [ ] The only coupling left: the status line is shared, so a frame note overwrites the reply note, and the refresh buttons disable during a draw.
+- [ ] Shared status line: move the chat reply status into the chat section and check whether ME's own `., .., ...` waiting animation can be reused there; if not, `<name> is replying` will work. The refresh buttons also disable during a draw.
 
 ## Decided against
 
@@ -129,6 +129,7 @@ Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existe
   - Cancel: the request is dropped quietly and nothing is written to the chat.
   - Ignore: a user-side note ("[Missed call] Candid call at HH:MM; you did not answer.") is written to the chat so she can see it and comment.
   - A request older than five minutes stops showing the box.
+- [ ] When "let them decide whether to take your calls" is active, the call request should include a message box so the user can send a message with the request, and the character answers that message before accepting or declining.
 
 ## Bugs
 
