@@ -1,4 +1,4 @@
-import { appearanceText, clean, isBelowWaist, personaLook } from "./shared.js";
+import { DEFAULT_ACTION_PROMPT, appearanceText, clean, isBelowWaist, personaLook } from "./shared.js";
 
 export const cameraPhrase = (camera) => {
   if (camera === "phone-propped-v")
@@ -237,7 +237,7 @@ export const decidePrompt = (who, answer) => [
   { role: "user", content: `The reply:\n${answer}` },
 ];
 
-export const briefBlock = (brief, characterName, personaName) => {
+export const briefBlock = (brief, characterName, personaName, actionPrompt) => {
   if (!brief || !brief.character || !brief.persona) return "";
   const c = brief.character;
   const p = brief.persona;
@@ -245,7 +245,7 @@ export const briefBlock = (brief, characterName, personaName) => {
     `[video call] You are on a one-to-one video call with ${characterName}.`,
     `Camera view of ${characterName}: ${[c.room, c.outfit, c.pose, c.expression].filter(Boolean).join(", ")}.`,
     `Camera view of ${personaName} (the user): ${[p.room, p.outfit, p.pose, p.expression].filter(Boolean).join(", ")}.`,
-    "On a call, any physical action you take on camera is written as =your action here= (single equals signs) in your reply. Plain prose actions are not drawn: put every action you want the camera to show inside =...=. If the user asks you to do something, do it in this reply and describe it inside =...=; never reply with only an acknowledgement, agreement or promise.",
+    actionPrompt || DEFAULT_ACTION_PROMPT,
     "Use this naturally. Do not narrate it mechanically.",
   ].join("\n");
 };

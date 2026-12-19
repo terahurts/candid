@@ -1418,7 +1418,12 @@ export async function activate(context) {
     if (!session.brief) return "";
     if (session.active === false)
       return `[video call] The call with ${session.characterName || "the character"} has ended.`;
-    return briefBlock(session.brief, session.characterName || "the character", session.personaName || "the user");
+    return briefBlock(
+      session.brief,
+      session.characterName || "the character",
+      session.personaName || "the user",
+      session.settings?.actionPrompt || "",
+    );
   });
 
   api.registerConversationCommand?.({
@@ -1438,7 +1443,7 @@ export async function activate(context) {
     commandType: "video_frame",
     tags: ["video_frame"],
     description:
-      "Make a physical move on camera. Any visible action you take must be written wrapped in single equals signs, like this: =she pushes her chair back and stands=. The picture after the equals signs is what the camera shows: your body, pose and what you are doing. Never describe a camera-visible action as plain prose: if you stand, sit, turn, lean, pick something up or move around, that action must be inside =...= or no new picture is drawn. If the user asks you to do something, or tells you to move, change pose, show them something or act something out, do the physical action yourself in that same reply and put it inside =...=; do not just say you will do it, agree to it, or promise it. Only write your own actions, never the other person's, and never mention the command or its tags.",
+      "Make a physical move on camera. When a live video call is active, follow the action-command instructions in the live call context for how to write camera-visible actions. Never mention the command or its tag.",
     async handler({ chatId, payload }) {
       const session = await getSession(chatId);
       const cleaned = typeof payload === "string" && payload.trim() && payload.trim() !== "{}" ? payload.trim() : null;
@@ -1454,5 +1459,5 @@ export async function activate(context) {
 }
 
 export function selfCheck() {
-  return { ok: true, package: PACKAGE_ID, version: "0.1.162" };
+  return { ok: true, package: PACKAGE_ID, version: "0.1.163" };
 }

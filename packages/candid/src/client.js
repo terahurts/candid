@@ -1,4 +1,5 @@
 import {
+  DEFAULT_ACTION_PROMPT,
   DEFAULT_SETTINGS,
   appearanceText,
   personaLook,
@@ -1353,6 +1354,11 @@ class CandidElement extends HTMLElement {
                 <input id="refresh-every" type="number" min="0" max="50" step="1" value="0" />
               </label>
               <p class="hint">0 refreshes only when you ask. Any other number refreshes after that many replies.</p>
+              <div class="field">
+                <span>Action command prompt</span>
+                <button type="button" class="ghost" id="action-prompt-open" title="Edit the instruction for =...= actions">Edit prompt...</button>
+              </div>
+              <p class="hint">Used on live calls for =...= actions. Keep the =...= markers so redraws are triggered.</p>
               <label class="field">Image style
                 <select id="style-profile"><option value="photorealistic">Photorealistic</option></select>
               </label>
@@ -1391,6 +1397,18 @@ class CandidElement extends HTMLElement {
           <button class="primary" id="preview-draw">Save and redraw</button>
         </div>
       </div></div>
+      <div class="preview" id="action-prompt-panel">
+        <div class="preview-card">
+          <h2>Action command prompt</h2>
+          <p class="hint">This is added to the character's live-call context. Keep the =...= markers: the redraw trigger recognises =...= actions.</p>
+          <textarea id="action-prompt-text" rows="10"></textarea>
+          <div class="preview-actions">
+            <button class="ghost" id="action-prompt-reset">Reset to default</button>
+            <button class="ghost" id="action-prompt-cancel">Cancel</button>
+            <button class="primary" id="action-prompt-save">Save</button>
+          </div>
+        </div>
+      </div>
     `;
     // Inside the chat column's stacking context, so ME's own windows (chat
     // settings, panels) draw above the call instead of behind it.
@@ -1723,6 +1741,25 @@ class CandidElement extends HTMLElement {
     $("prompt-user-open", this._overlay).addEventListener("click", async () => {
       await this.preview();
       $("prompt-user", this._overlay)?.focus();
+    });
+    $("action-prompt-open", this._overlay)?.addEventListener("click", () => {
+      const box = $("action-prompt-text", this._overlay);
+      box.value = this.state.settings?.actionPrompt || DEFAULT_ACTION_PROMPT;
+      $("action-prompt-panel", this._overlay).classList.add("show");
+      box.focus();
+    });
+    $("action-prompt-reset", this._overlay)?.addEventListener("click", () => {
+      $("action-prompt-text", this._overlay).value = DEFAULT_ACTION_PROMPT;
+    });
+    $("action-prompt-cancel", this._overlay)?.addEventListener("click", () => {
+      $("action-prompt-panel", this._overlay).classList.remove("show");
+    });
+    $("action-prompt-save", this._overlay)?.addEventListener("click", async () => {
+      const value = $("action-prompt-text", this._overlay).value.trim();
+      this.state.settings = { ...this.state.settings, actionPrompt: value === DEFAULT_ACTION_PROMPT ? "" : value };
+      await this.saveSettings();
+      $("action-prompt-panel", this._overlay).classList.remove("show");
+      this.setStatus("Action prompt saved.");
     });
     $("wardrobe-toggle", this._overlay).addEventListener("click", () => {
       $("wardrobe-panel", this._overlay).classList.toggle("show");
@@ -2059,6 +2096,7 @@ class CandidElement extends HTMLElement {
       useLastFrame: $("last-frame", this._overlay).checked,
       remember: $("remember", this._overlay).checked,
       askToAccept: $("ask-accept", this._overlay).checked,
+      actionPrompt: s.actionPrompt || "",
       customWidth: Math.min(
         2048,
         Math.max(256, Number.parseInt($("custom-width", this._overlay).value, 10) || 768),

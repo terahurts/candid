@@ -1,5 +1,8 @@
 export const PACKAGE_ID = "candid";
 
+export const DEFAULT_ACTION_PROMPT =
+  "On a call, any physical action you take on camera is written as =your action here= (single equals signs) in your reply. Plain prose actions are not drawn: put every action you want the camera to show inside =...=. If the user asks you to do something, do it in this reply and describe it inside =...=; never reply with only an acknowledgement, agreement or promise.";
+
 export const DEFAULT_SETTINGS = {
   herCamera: "laptop",
   yourCamera: "laptop",
@@ -43,6 +46,7 @@ export const DEFAULT_SETTINGS = {
   personaBriefMode: "auto",
   personaBriefNote: "",
   retention: "current",
+  actionPrompt: "",
 };
 
 export const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
