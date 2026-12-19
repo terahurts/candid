@@ -37,11 +37,6 @@ Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existe
 - [ ] Redraw after X minutes of inactivity in an open call, configurable, off by default. Pairs with the existing refresh-on-reply behaviour.
   - A turn means one character message. Only the character who just spoke is redrawn, which is also what makes the active-speaker full-size view work.
 
-## Agent surface
-
-- [ ] Candid still does not appear in Chat Settings. Conversation mode's Agents section is bespoke (commands, illustrator, calls, long-term memory, custom agents) and renders no generic agent list, so listing Candid there is an Engine change: render a card for each installed agent package that has a chat-settings contribution, with an on/off toggle. The call settings now carry that toggle, so deactivation works (0.1.41).
-- [x] Decided: Candid's settings belong in chat settings alongside the other agents. Blocked on the same Engine change above; the call settings sheet stays as the in-call surface.
-
 ## References
 
 - [ ] When a triggered lorebook entry carries an image, send that image as a reference for the frame render.
@@ -122,7 +117,6 @@ Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existe
 - [x] Trigger a persona (user) frame regen from an inline instruction in `=equals=`. Any `=...=` in the message counts and sends one persona render. The markers stay in the chat text exactly as typed, rendered italic at 70% brightness, and are stored with the message so they survive a reload (0.1.62).
 - [x] Custom size is real: Width and Height fields appear when Custom is chosen, clamped to 256-2048.
 - [x] The persona renders at the same size classes as the character: 720, 1080 or custom, chosen from their own framing (verified 1152x1536 for bust at 1080).
-- [ ] (Low priority, may not be needed) Let the camera button save the persona frame too, not only the character's.
 - [x] The user side has the same cameras (laptop, phone propped, phone handheld) and its own framing control, and both feed the persona prompt and its size.
 - [x] Inspect and edit the image prompt before a draw (0.1.50): her prompt and negative and yours, with Save, Save and redraw, and Reset to generated. Edits are stored per chat.
 - [x] Two ways to confirm: OK saves without a render ("Settings saved."), Apply and redraw saves and draws.
@@ -135,10 +129,6 @@ Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existe
   - Cancel: the request is dropped quietly and nothing is written to the chat.
   - Ignore: a user-side note ("[Missed call] Candid call at HH:MM; you did not answer.") is written to the chat so she can see it and comment.
   - A request older than five minutes stops showing the box.
-
-## Wording
-
-- [ ] (Low priority) Replace "her", "she" and "she is calling" style copy with the character's name, or neutral wording, across the whole project: launcher titles, call banner, status lines, prompt text, docs. Candid is not tied to one gender of character, and the copy reads as if it were.
 
 ## Bugs
 
