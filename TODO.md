@@ -41,6 +41,10 @@ Test characters added to sandbox: Velma, Fred, Shaggy, Scooby-Doo (Daphne existe
 
 - [ ] When a triggered lorebook entry carries an image, send that image as a reference for the frame render.
 
+## Time and season awareness
+
+- [ ] Make image generation aware of the time of day and season in the conversation's timezone (+/- x hours). Frames placed between sunset and sunrise should show dark skies, summer should read sunny, winter overcast, and so on. Go by the month with pre-calculated values rather than calling an external service.
+
 ## Concurrency
 
 - [x] Keep chat usable while a frame is rendering: sending never waits on the image and the composer stays enabled (a reply arrived 4s into a 32s persona render).
