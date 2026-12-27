@@ -1697,6 +1697,7 @@ class CandidElement extends HTMLElement {
       // edit has been stored, so a redraw in the meantime cannot overwrite it.
       el.addEventListener("input", () => {
         el.dataset.dirty = "1";
+        this.state.settings = { ...this.state.settings, sceneAdjusted: true };
       });
       el.addEventListener("change", () => {
         for (const twin of this._overlay.querySelectorAll(`[data-state="${key}"]`)) {
@@ -1705,8 +1706,12 @@ class CandidElement extends HTMLElement {
             twin.dataset.dirty = "1";
           }
         }
+        this.state.settings = { ...this.state.settings, sceneAdjusted: true };
         if (isPose && !this.isGroup()) void this.saveSettings();
-        else void this.pushTrackedState(side);
+        else {
+          void this.saveSettings();
+          void this.pushTrackedState(side);
+        }
       });
     }
     $("custom-framing", this._overlay).addEventListener("input", () => {

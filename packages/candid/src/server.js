@@ -274,20 +274,23 @@ export async function activate(context) {
       wardrobeFor(personaId, chatId),
     ]);
     const settings = { ...(session.settings || {}) };
+    const hadSceneAdjustment = settings.sceneAdjusted === true;
     const syncOutfit = (wardrobe, seenKey, outfitKey, priorBriefOutfit) => {
       const activeId = activeIdOfWardrobe(wardrobe);
       const activeText = activeTextOfWardrobe(wardrobe);
       const seen = String(settings[seenKey] || "");
-      const box = String(settings[outfitKey] || "").trim();
-      const prior = String(priorBriefOutfit || "").trim();
-      const seenText = seen ? wardrobe.items.find((item) => item.id === seen)?.text || "" : "";
-      const userEdited = Boolean(box && box !== prior && box !== seenText && box !== activeText);
-      if (activeText && !userEdited) settings[outfitKey] = activeText;
+      if (settings.sceneAdjusted === true) {
+        if (activeId) settings[seenKey] = activeId;
+        return;
+      }
+      if (activeText) settings[outfitKey] = activeText;
       if (activeId) settings[seenKey] = activeId;
       else if (!seen) settings[seenKey] = "";
     };
     syncOutfit(characterWardrobe, "wardrobeSeenId", "initialOutfit", session.brief?.character?.outfit);
     syncOutfit(personaWardrobe, "yourWardrobeSeenId", "yourOutfitText", session.brief?.persona?.outfit);
+    // The pre-call box adjustment is consumed by this call; the next call checks the wardrobe again.
+    if (hadSceneAdjustment) settings.sceneAdjusted = false;
     const next = {
       ...session,
       settings,
@@ -645,6 +648,7 @@ export async function activate(context) {
             }
           }
           next.frames = { character: null, persona: null };
+          next.settings = { ...(next.settings || {}), sceneAdjusted: false };
           const all = [session.personaFrame, ...Object.values(session.participants || {}).map((s) => s?.frame)].filter(Boolean);
           for (const frame of all) {
             if (!frame?.filePath) continue;

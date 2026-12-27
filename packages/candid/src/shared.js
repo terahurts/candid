@@ -47,6 +47,7 @@ export const DEFAULT_SETTINGS = {
   personaBriefNote: "",
   retention: "current",
   actionPrompt: "",
+  sceneAdjusted: false,
 };
 
 export const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
