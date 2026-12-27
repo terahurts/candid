@@ -2654,25 +2654,41 @@ class CandidElement extends HTMLElement {
     return found;
   }
 
-  /** Notice a new `=action=` in an assistant reply and draw her doing it. */
+  /** Notice a new `=action=` in an assistant reply and draw her doing it.
+   *  Returns true when a draw was scheduled. Only moves forward through the
+   *  transcript: a stale reload that still ends at the previous action must not
+   *  ask for that old frame again. */
   scanActionMessages(initial = false) {
-    if (!this.state?.chatId) return;
+    if (!this.state?.chatId) return false;
     const messages = Array.isArray(this.state.messages) ? this.state.messages : [];
-    const latest = [...messages].reverse().find((m) => m.role === "assistant" && this.extractActions(m.content).length);
+    let latest = null;
+    let latestIndex = -1;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const m = messages[i];
+      if (m.role === "assistant" && this.extractActions(m.content).length) {
+        latest = m;
+        latestIndex = i;
+        break;
+      }
+    }
     if (initial) {
       this._lastActionMessageId = latest?.id || null;
-      return;
+      this._lastActionIndex = latestIndex;
+      return false;
     }
-    if (!latest) return;
-    if (this._lastActionMessageId === undefined) {
+    if (!latest) return false;
+    if (this._lastActionIndex === undefined) {
       this._lastActionMessageId = latest.id;
-      return;
+      this._lastActionIndex = latestIndex;
+      return false;
     }
-    if (this._lastActionMessageId === latest.id) return;
+    if (latest.id === this._lastActionMessageId || latestIndex <= this._lastActionIndex) return false;
     this._lastActionMessageId = latest.id;
+    this._lastActionIndex = latestIndex;
     const action = this.extractActions(latest.content).join("; ");
     const characterId = this.isGroup() ? latest.characterId || this.state.activeId : null;
     void this.applyActionAndDraw(action, characterId);
+    return true;
   }
 
   async applyActionAndDraw(action, characterId) {
@@ -2934,12 +2950,19 @@ class CandidElement extends HTMLElement {
     this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
     this.renderMessages();
     HOST?.queryClient?.invalidateQueries?.({ queryKey: ["chats", "messages", this.state.chatId] });
-    this.scanActionMessages();
+    const actionScheduled = this.scanActionMessages();
     this.renderCadence();
     void this.maybeCadence();
-    // The character can ask for a new angle with a conversation command; pick
-    // the request up as soon as the reply that carried it has landed.
-    void this.checkFrameRequest();
+    // An =action= reply is the instruction for this draw. Clear any pending
+    // conversation-command request so the same reply cannot draw a second time.
+    if (actionScheduled) {
+      void api(`/api/candid/frame-request/${encodeURIComponent(this.state.chatId)}`, {
+        method: "POST",
+        body: "{}",
+      }).catch(() => null);
+    } else {
+      void this.checkFrameRequest();
+    }
   }
 
   async checkFrameRequest() {
@@ -3585,10 +3608,17 @@ class CandidElement extends HTMLElement {
       const messages = await api(`/api/chats/${encodeURIComponent(chatId)}/messages`);
       this.state.messages = Array.isArray(messages) ? messages : messages.items || [];
       this.renderMessages();
-      this.scanActionMessages();
+      const actionScheduled = this.scanActionMessages();
       this.renderCadence();
       void this.maybeCadence();
-      void this.checkFrameRequest();
+      if (actionScheduled) {
+        void api(`/api/candid/frame-request/${encodeURIComponent(chatId)}`, {
+          method: "POST",
+          body: "{}",
+        }).catch(() => null);
+      } else {
+        void this.checkFrameRequest();
+      }
     } catch {
       /* the next open reloads anyway */
     }
