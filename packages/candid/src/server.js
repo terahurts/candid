@@ -11,7 +11,6 @@ const defaultSession = (chatId) => ({
   schemaVersion: 1,
   chatId,
   active: false,
-  active: true,
   settings: { ...DEFAULT_SETTINGS },
   frames: { character: null, persona: null },
   brief: null,
@@ -230,6 +229,83 @@ export async function activate(context) {
       runtime.wardrobe.active(ownerId, { chatId }).catch(() => null),
     ]);
     return { items: normalizeWardrobe({ items }), active };
+  }
+
+  const activeIdOfWardrobe = (wardrobe) => {
+    const active = wardrobe?.active;
+    if (!active) return "";
+    if (typeof active === "string") return active;
+    return String(active.outfit?.id || active.form?.id || active.id || "");
+  };
+
+  const activeTextOfWardrobe = (wardrobe) => {
+    const id = activeIdOfWardrobe(wardrobe);
+    return id ? wardrobe.items.find((item) => item.id === id)?.text || "" : "";
+  };
+
+  /** Current scene boxes for the pre-populate buttons: live chat outfits first, then the tracked scene. */
+  async function scenePrefillFields(chatId, session) {
+    const { characterId, personaId } = await chatPeople(chatId);
+    const [characterWardrobe, personaWardrobe] = await Promise.all([
+      wardrobeFor(characterId, chatId),
+      wardrobeFor(personaId, chatId),
+    ]);
+    const s = session?.settings || {};
+    const b = session?.brief || {};
+    return {
+      character: {
+        location: String(b.character?.room ?? s.initialLocation ?? "").trim(),
+        outfit: activeTextOfWardrobe(characterWardrobe) || String(b.character?.outfit ?? s.initialOutfit ?? "").trim(),
+        pose: String(b.character?.pose ?? s.herPoseText ?? "").trim(),
+      },
+      persona: {
+        location: String(b.persona?.room ?? s.yourLocation ?? "").trim(),
+        outfit: activeTextOfWardrobe(personaWardrobe) || String(b.persona?.outfit ?? s.yourOutfitText ?? "").trim(),
+        pose: String(b.persona?.pose ?? s.yourPoseText ?? "").trim(),
+      },
+    };
+  }
+
+  /** A new call starts from the chat's current outfit choices, not last call's tracked scene. */
+  async function prepareCallStart(chatId, session) {
+    const { characterId, personaId } = await chatPeople(chatId);
+    const [characterWardrobe, personaWardrobe] = await Promise.all([
+      wardrobeFor(characterId, chatId),
+      wardrobeFor(personaId, chatId),
+    ]);
+    const settings = { ...(session.settings || {}) };
+    const syncOutfit = (wardrobe, seenKey, outfitKey, priorBriefOutfit) => {
+      const activeId = activeIdOfWardrobe(wardrobe);
+      const activeText = activeTextOfWardrobe(wardrobe);
+      const seen = String(settings[seenKey] || "");
+      const box = String(settings[outfitKey] || "").trim();
+      const prior = String(priorBriefOutfit || "").trim();
+      const seenText = seen ? wardrobe.items.find((item) => item.id === seen)?.text || "" : "";
+      const userEdited = Boolean(box && box !== prior && box !== seenText && box !== activeText);
+      if (activeText && activeId && activeId !== seen && !userEdited) settings[outfitKey] = activeText;
+      if (activeId) settings[seenKey] = activeId;
+      else if (!seen) settings[seenKey] = "";
+    };
+    syncOutfit(characterWardrobe, "wardrobeSeenId", "initialOutfit", session.brief?.character?.outfit);
+    syncOutfit(personaWardrobe, "yourWardrobeSeenId", "yourOutfitText", session.brief?.persona?.outfit);
+    const next = {
+      ...session,
+      settings,
+      brief: null,
+      personaBrief: null,
+      briefReuseKey: null,
+      guessedOutfit: null,
+      stateRev: stateRevOf(session) + 1,
+    };
+    if (session.participants && !Array.isArray(session.participants) && Object.keys(session.participants).length) {
+      next.participants = Object.fromEntries(
+        Object.entries(session.participants).map(([id, state]) => [
+          id,
+          { ...(state || {}), brief: null, reuseKey: null, briefMsgKey: null },
+        ]),
+      );
+    }
+    return next;
   }
 
   async function recentMessages(chatId) {
@@ -551,6 +627,11 @@ export async function activate(context) {
             next.selfieRestore = null;
           }
         }
+        // A new call checks the chat's current outfit choices before drawing and
+        // forgets last call's tracked scene, so changed wardrobes are picked up.
+        if (next.active && !session.active) {
+          Object.assign(next, await prepareCallStart(chatId, next));
+        }
         // Hanging up ends the call and forgets how it looked: a new call is a new
         // scene, so old frames must not come back as if they were live.
         if (!next.active) {
@@ -595,7 +676,18 @@ export async function activate(context) {
             ])
             .catch(() => {});
         }
-        return reply.send({ active: next.active, frames: next.frames });
+        return reply.send({
+          active: next.active,
+          frames: next.frames,
+          settings: next.settings || null,
+          brief: next.brief ?? null,
+        });
+      });
+
+      router.post("/scene/prefill/:chatId", async (req, reply) => {
+        const { chatId } = req.params;
+        const session = await getSession(chatId);
+        return reply.send({ fields: await scenePrefillFields(chatId, session) });
       });
 
       router.post("/brief/:chatId", async (req, reply) => {

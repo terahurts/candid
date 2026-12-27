@@ -962,10 +962,12 @@ class CandidElement extends HTMLElement {
     }
     this._callLive = true;
     this.renderLauncherIcon();
-    void this.setCallActive(true);
+    await this.setCallActive(true);
     if (this._overlay) {
       this._overlay.style.display = "block";
       this.resetIfEphemeral();
+      this.fillForm();
+      this.showTrackedState(this.state.session?.brief);
       this.applyInputHeight();
       this.positionFrame();
       this.positionPip();
@@ -1255,13 +1257,14 @@ class CandidElement extends HTMLElement {
             <label><span>Your outfit</span><input data-state="your-outfit-text" maxlength="300" placeholder="Seeded from the chat's wardrobe, then tracked" /></label>
             <label><span>Their position</span><input data-state="her-pose" maxlength="200" placeholder="e.g. sitting on the edge of the bed" /></label>
             <label><span>Your position</span><input data-state="your-pose" maxlength="200" placeholder="e.g. sitting at the desk" /></label>
+            <button type="button" class="ghost" id="wardrobe-populate" title="Fill these boxes from the current scene and the chat's outfits so you can adjust them">Populate fields</button>
             <button type="button" class="ghost" id="wardrobe-clear" title="Clear every location, outfit and position box for both sides">Clear text fields</button>
           </div>
           <div class="foot">
             <button id="refresh">Refresh both</button>
             <button id="refresh-cancel" title="Cancel the current refresh" style="display:none">Cancel</button>
             <button id="rails-toggle" title="Show the camera and framing controls">Cameras</button>
-            <button id="wardrobe-toggle" title="Show the tracked outfits and rooms">Wardrobe</button>
+            <button id="wardrobe-toggle" title="Show the scene settings: locations, outfits and positions">Scene Settings</button>
             <span class="sub" id="cadence"></span>
             <span id="status">Ready.</span>
           </div>
@@ -1371,6 +1374,7 @@ class CandidElement extends HTMLElement {
             </section>
           </div>
           <div class="setup-actions">
+            <button class="ghost" id="scene-populate-settings" title="Fill the location, outfit and position boxes from the current scene and the chat's outfits">Populate fields</button>
             <button class="ghost" id="clear-fields" title="Clear every location, outfit and position box for both sides">Clear text fields</button>
             <button class="ghost" id="defaults">Use defaults</button>
             <div class="setup-buttons"><button class="ghost" id="preview">Preview prompts</button><button class="ghost" id="setup-cancel">Cancel</button><button class="ghost" id="apply" style="display:none">OK</button><button class="primary" id="start">Start call</button></div>
@@ -1800,6 +1804,8 @@ class CandidElement extends HTMLElement {
     }
     $("clear-fields", this._overlay)?.addEventListener("click", () => void this.clearAllTextFields());
     $("wardrobe-clear", this._overlay)?.addEventListener("click", () => void this.clearAllTextFields());
+    $("wardrobe-populate", this._overlay)?.addEventListener("click", () => void this.populateSceneFields());
+    $("scene-populate-settings", this._overlay)?.addEventListener("click", () => void this.populateSceneFields());
     $("defaults", this._overlay).addEventListener("click", () => {
       this.state.settings = { ...DEFAULT_SETTINGS };
       this.fillForm();
@@ -1822,7 +1828,7 @@ class CandidElement extends HTMLElement {
       this.state.setupOpen = false;
       this.showSetup(false);
       await this.saveSettings();
-      void this.setCallActive(true);
+      await this.setCallActive(true);
       if (this.isGroup()) {
         // Opening the overlay marks the call active; only _callJoined (set by a
         // completed join, or found active when the overlay loaded) means the
@@ -3726,11 +3732,21 @@ class CandidElement extends HTMLElement {
     const chatId = this.state?.chatId || this._props?.chatId;
     if (!chatId) return;
     try {
-      await api(`/api/candid/active/${encodeURIComponent(chatId)}`, {
+      const res = await api(`/api/candid/active/${encodeURIComponent(chatId)}`, {
         method: "POST",
         body: JSON.stringify({ active: !!active }),
       });
-      if (this.state) this.state.session = { ...(this.state.session || {}), active: !!active };
+      if (this.state) {
+        this.state.session = { ...(this.state.session || {}), active: !!active };
+        if (active && res?.settings) {
+          this.state.settings = { ...DEFAULT_SETTINGS, ...res.settings };
+          this.state.session.settings = res.settings;
+        }
+        if (active && res && Object.prototype.hasOwnProperty.call(res, "brief")) {
+          this.state.session.brief = res.brief;
+          this.state.session.personaBrief = res.brief?.persona || null;
+        }
+      }
     } catch {
       /* the next start or hang up retries */
     }
@@ -3946,6 +3962,49 @@ class CandidElement extends HTMLElement {
       const app = $("her-appearance", this._overlay);
       if (ref) ref.value = start.herRef || s.herRef;
       if (app) app.value = start.herAppearance || s.herAppearance;
+    }
+  }
+
+  /** Fill both sets of scene boxes from the live chat outfits and tracked scene. */
+  async populateSceneFields() {
+    const chatId = this.state?.chatId || this._props?.chatId;
+    if (!chatId || !this._overlay) return;
+    try {
+      const res = await api(`/api/candid/scene/prefill/${encodeURIComponent(chatId)}`, {
+        method: "POST",
+        body: "{}",
+      });
+      const f = res?.fields;
+      if (!f) return;
+      const values = {
+        "initial-location": f.character.location || "",
+        "initial-outfit": f.character.outfit || "",
+        "her-pose": f.character.pose || "",
+        "your-location": f.persona.location || "",
+        "your-outfit-text": f.persona.outfit || "",
+        "your-pose": f.persona.pose || "",
+      };
+      for (const [key, value] of Object.entries(values)) {
+        for (const el of this._overlay.querySelectorAll(`[data-state="${key}"]`)) {
+          el.value = value;
+          delete el.dataset.dirty;
+        }
+      }
+      this.state.settings = {
+        ...this.state.settings,
+        initialLocation: values["initial-location"],
+        initialOutfit: values["initial-outfit"],
+        herPoseText: values["her-pose"],
+        yourLocation: values["your-location"],
+        yourOutfitText: values["your-outfit-text"],
+        yourPoseText: values["your-pose"],
+      };
+      await this.saveSettings();
+      await this.pushTrackedState("character");
+      await this.pushTrackedState("user");
+      this.setStatus("Fields populated. Adjust them if needed.");
+    } catch (error) {
+      this.setStatus("Could not populate fields: " + error.message);
     }
   }
 
