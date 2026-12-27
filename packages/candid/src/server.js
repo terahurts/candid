@@ -282,7 +282,7 @@ export async function activate(context) {
       const prior = String(priorBriefOutfit || "").trim();
       const seenText = seen ? wardrobe.items.find((item) => item.id === seen)?.text || "" : "";
       const userEdited = Boolean(box && box !== prior && box !== seenText && box !== activeText);
-      if (activeText && activeId && activeId !== seen && !userEdited) settings[outfitKey] = activeText;
+      if (activeText && !userEdited) settings[outfitKey] = activeText;
       if (activeId) settings[seenKey] = activeId;
       else if (!seen) settings[seenKey] = "";
     };
