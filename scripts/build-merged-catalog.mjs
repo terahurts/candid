@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const OFFICIAL_CATALOG =
   process.env.CANDID_OFFICIAL_CATALOG ||
-  "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/main/catalog/catalog.json";
+  "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/catalog/catalog.json";
 
 const response = await fetch(OFFICIAL_CATALOG);
 if (!response.ok) throw new Error(`Official catalog returned HTTP ${response.status}`);
@@ -24,7 +24,9 @@ const local = JSON.parse(await readFile(resolve(root, "catalog.json"), "utf8"));
 const candid = (local.packages || []).find((entry) => (entry.manifest || {}).id === "candid");
 if (!candid) throw new Error("catalog.json has no candid entry; run packages/candid/publish.mjs first");
 
-const packages = official.packages.filter((entry) => (entry.manifest || {}).id !== "candid");
+const packages = official.packages
+  .filter((entry) => (entry.manifest || {}).id !== "candid")
+  .map(rewriteStagingAssets);
 packages.push(candid);
 
 const merged = {
@@ -55,6 +57,24 @@ if (unchanged) {
       2,
     ),
   );
+}
+
+// The staging catalog lists artifact and documentation links under the main
+// branch, but staged artifacts only exist on staging. The Engine only rewrites
+// those links itself when the catalog URL is the official one, so do it here.
+function rewriteStagingAssets(entry) {
+  if (!OFFICIAL_CATALOG.includes("/Pasta-Devs/Marinara-Agents/staging/")) return entry;
+  const swap = (value) =>
+    typeof value === "string"
+      ? value.replace(
+          "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/main/",
+          "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/",
+        )
+      : value;
+  const next = { ...entry };
+  if (next.artifact) next.artifact = { ...next.artifact, url: swap(next.artifact.url) };
+  if (next.documentationUrl) next.documentationUrl = swap(next.documentationUrl);
+  return next;
 }
 
 async function fetchIfExists(path) {
