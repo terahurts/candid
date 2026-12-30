@@ -237,6 +237,30 @@ export const decidePrompt = (who, answer) => [
   { role: "user", content: `The reply:\n${answer}` },
 ];
 
+
+export const sceneSyncPrompt = (context) => [
+  {
+    role: "system",
+    content:
+      'You update the live video-call scene for a roleplay chat. Reply with JSON only, no prose. The shape is {"persona":{"room":"","outfit":"","pose":"","expression":""},"characters":{"<id>":{"room":"","outfit":"","pose":"","expression":""}}}. Read the latest user message and the character replies that answered it. Update each character and the persona to show what is happening now. Room and outfit carry over from the current state unless the messages explicitly describe a change of clothes or place; when they do, apply exactly that change. Pose and expression may change every turn and must reflect any action the character performed, including =...= actions, not merely acknowledged. If the user asked a character to do something, show it done in that character\'s pose. Never copy one character\'s outfit, room or pose onto another. The persona is the user on their own camera: keep their own room, outfit and pose, never copied from a character. Describe at the chat\'s content level; never censor it or soften it. Never name a camera, phone or device. Every field must be filled: keep the current value unless the messages clearly change it.',
+  },
+  {
+    role: "user",
+    content: [
+      `Persona: ${context.personaName}${context.personaAppearance ? `. Appearance: ${clean(context.personaAppearance)}` : ""}.`,
+      ...(context.characters || []).map(
+        (c) => `Character id: ${c.id}. Name: ${c.name}${c.appearance ? `. Appearance: ${clean(c.appearance)}` : ""}.`,
+      ),
+      `Current state: ${context.currentState}`,
+      "Latest exchange (oldest first):",
+      context.transcript || "(none)",
+      "Return the updated JSON for the persona and every character id listed.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  },
+];
+
 export const briefBlock = (brief, characterName, personaName, actionPrompt) => {
   if (!brief || !brief.character || !brief.persona) return "";
   const c = brief.character;

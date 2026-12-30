@@ -2906,6 +2906,7 @@ class CandidElement extends HTMLElement {
       this.state.messages.push({ id: `local-reply-${Date.now()}`, role: "assistant", content: clean });
       this.renderMessages();
       await this.reloadMessages();
+      void this.ensureSceneSynced();
       this.setStatus("Sent.");
       if (this.state.settings.refreshEvery > 0) this.maybeCadence();
     } catch (error) {
@@ -3118,6 +3119,7 @@ class CandidElement extends HTMLElement {
     }
     $("refresh-cancel", this._overlay).style.display = "";
     try {
+      await this.ensureSceneSynced();
       let briefs = this.state.groupBriefs || {};
       let personaBrief = this.state.groupPersonaBrief || this.state.session?.personaBrief || null;
       let rev = null;
@@ -3308,6 +3310,7 @@ class CandidElement extends HTMLElement {
         return;
       }
       await this.reloadMessages();
+      if (!this._joining) void this.ensureSceneSynced();
       this.setStatus(`${name} joined the call.`);
     } catch (error) {
       this.setStatus(`${name} did not reply: ${error.message}`);
@@ -3331,6 +3334,7 @@ class CandidElement extends HTMLElement {
     }
     $("refresh-cancel", this._overlay).style.display = "";
     try {
+      await this.ensureSceneSynced();
       let briefs = this.state.groupBriefs || {};
       let personaBrief = this.state.session?.personaBrief || null;
       let rev = null;
@@ -3385,6 +3389,7 @@ class CandidElement extends HTMLElement {
     }
     $("refresh-cancel", this._overlay).style.display = "";
     try {
+      await this.ensureSceneSynced();
       let brief = this.state.session?.brief || null;
       let rev = null;
       try {
@@ -4111,6 +4116,7 @@ class CandidElement extends HTMLElement {
       this.state.messages = list;
       this.renderMessages();
       HOST?.queryClient?.invalidateQueries?.({ queryKey: ["chats", "messages", this.state.chatId] });
+      void this.ensureSceneSynced();
       const every = Number(this.state.settings.refreshEvery) || 0;
       // Manual refresh only: new replies update the transcript, never the frames.
       if (every <= 0) return;
@@ -4134,6 +4140,7 @@ class CandidElement extends HTMLElement {
     if (!entry) return;
     this._speakerBusy = true;
     try {
+      await this.ensureSceneSynced();
       let briefs = this.state.groupBriefs || {};
       let rev = null;
       try {
@@ -4160,6 +4167,7 @@ class CandidElement extends HTMLElement {
     if (!list.length) return;
     this._speakerBusy = true;
     try {
+      await this.ensureSceneSynced();
       let briefs = this.state.groupBriefs || {};
       let personaBrief = this.state.groupPersonaBrief || null;
       let rev = null;
@@ -4507,6 +4515,57 @@ class CandidElement extends HTMLElement {
       if (capturedByKey[key] !== undefined && el.value === capturedByKey[key]) delete el.dataset.dirty;
     }
     return res;
+  }
+
+  /** One hidden chat-model call per user turn, before any redraw prompt is built. */
+  async ensureSceneSynced() {
+    const chatId = this.state?.chatId || this._props?.chatId;
+    if (!chatId) return null;
+    if (this._sceneSyncPromise) return this._sceneSyncPromise;
+    const pending = (async () => {
+      try {
+        const res = await api(`/api/candid/scene/sync/${encodeURIComponent(chatId)}`, {
+          method: "POST",
+          body: "{}",
+        });
+        if (res && res.skipped !== true) this.applySceneSync(res);
+        return res || null;
+      } catch {
+        return null;
+      } finally {
+        this._sceneSyncPromise = null;
+      }
+    })();
+    this._sceneSyncPromise = pending;
+    return pending;
+  }
+
+  /** Write the synced fields into the call state and the visible boxes. */
+  applySceneSync(res) {
+    if (!res) return;
+    if (res.settings) this.state.settings = { ...(this.state.settings || {}), ...res.settings };
+    if (res.brief) {
+      this.state.session = {
+        ...(this.state.session || {}),
+        brief: res.brief,
+        personaBrief: res.persona || res.brief?.persona || this.state.session?.personaBrief || null,
+        ...(res.participants ? { participants: res.participants } : {}),
+      };
+    }
+    if (this.isGroup()) {
+      const briefs = { ...(this.state.groupBriefs || {}) };
+      for (const [id, brief] of Object.entries(res.characters || {})) briefs[id] = brief;
+      this.state.groupBriefs = briefs;
+      if (res.persona) this.state.groupPersonaBrief = res.persona;
+      if (this._overlay) {
+        this.showTrackedState({
+          character: this.state.groupBriefs?.[this.state.activeId] || null,
+          persona: res.persona || this.state.groupPersonaBrief || null,
+        });
+      }
+    } else if (res.brief && this._overlay) {
+      this.showTrackedState(res.brief);
+    }
   }
 
   /** After the frame: run the director for next time only if nobody edited since the snapshot. */

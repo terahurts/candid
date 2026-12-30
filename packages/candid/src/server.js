@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { DEFAULT_SETTINGS, PACKAGE_ID, clean, normalizeWardrobe } from "./shared.js";
-import { briefBlock, consentPrompt, decidePrompt, directorPrompt, outfitGuessPrompt } from "./prompts.js";
+import { briefBlock, consentPrompt, decidePrompt, directorPrompt, outfitGuessPrompt, sceneSyncPrompt } from "./prompts.js";
 
 const DOC_PREFIX = `${PACKAGE_ID}:`;
 const MAX_FRAME_BYTES = 12 * 1024 * 1024;
@@ -31,6 +31,7 @@ const defaultSession = (chatId) => ({
   pendingCallRequest: null,
   stateRev: 0,
   briefMsgKey: null,
+  sceneSyncedKey: null,
 });
 
 const stateRevOf = (session) => Number(session?.stateRev) || 0;
@@ -1097,130 +1098,181 @@ export async function activate(context) {
       });
 
       /** After the picture: let the director change state for next time, never for the frame just drawn. */
+      // Retired: the post-draw director was replaced by the pre-draw scene sync.
       router.post("/after-draw/:chatId", async (req, reply) => {
+        const session = await getSession(req.params.chatId);
+        return reply.send({ skipped: true, reason: "director retired; pre-draw scene sync handles state", rev: stateRevOf(session) });
+      });
+
+      // Hidden scene update: one chat-model call after the replies to the user's
+      // latest message. Updates every participant and persona, saves the fields,
+      // and appends nothing to the transcript.
+      router.post("/scene/sync/:chatId", async (req, reply) => {
         const { chatId } = req.params;
-        const rev = Number(req.body?.rev);
         const session = await getSession(chatId);
-        if (!Number.isFinite(rev) || rev !== stateRevOf(session)) {
-          return reply.send({ skipped: true, reason: "state changed", rev: stateRevOf(session) });
-        }
         const chat = await runtime.persistence.getChat(chatId).catch(() => null);
         if (!chat) return reply.send({ skipped: true, reason: "no chat" });
         const ids = Array.isArray(chat.characterIds) ? chat.characterIds : [];
-        const requestedId = typeof req.body?.characterId === "string" ? req.body.characterId : null;
-        const grouped = Boolean(requestedId && ids.length > 1 && ids.includes(requestedId));
-        const targetId = grouped ? requestedId : ids[0] || null;
+        if (!ids.length) return reply.send({ skipped: true, reason: "no character" });
+        const grouped = ids.length > 1;
         const list = await participantRows(chatId);
-        const target = list.find((p) => p.id === targetId) || null;
-        const people = grouped ? null : await chatPeople(chatId);
-        const characterObj = grouped ? target?.info || null : people?.character ? characterInfo(people.character) : null;
-        const personaObj = people?.persona ? personaInfo(people.persona) : (await personaRowFor(chat)) ? personaInfo(await personaRowFor(chat)) : null;
-        const state = grouped ? { ...((session.participants || {})[targetId] || {}) } : null;
-        let currentChar = grouped
-          ? storedCharacterBrief(state?.brief)
-          : storedCharacterBrief(session.brief?.character);
-        let currentPersona = { ...(grouped ? session.personaBrief || session.brief?.persona || {} : session.brief?.persona || {}) };
-        const allMessages = await runtime.persistence.listMessages(chatId).catch(() => []);
-        const relevant = allMessages.filter((m) => m.role === "user" || m.role === "assistant");
-        if (!relevant.length) return reply.send({ skipped: true, reason: "no messages", rev: stateRevOf(session) });
-        const msgKey =
-          relevant.length + "|" + relevant.slice(-6).map((m) => `${m.id}:${String(m.content || "").length}`).join("|");
-        const lastKey = grouped ? state?.briefMsgKey : session.briefMsgKey;
-        if (lastKey === msgKey) return reply.send({ skipped: true, reason: "no new messages", rev: stateRevOf(session) });
-        // A new wardrobe pick in the chat is the newer instruction and outranks the box.
-        const charWardrobe = await wardrobeFor(targetId, chatId);
-        const personaWardrobe = await wardrobeFor(personaPlayer(chat)?.id || null, chatId);
-        const cActive = activeOfWardrobe(charWardrobe);
-        const pActive = activeOfWardrobe(personaWardrobe);
-        const cSeen = session.settings?.wardrobeSeenId;
-        const pSeen = session.settings?.yourWardrobeSeenId;
-        const cPicked = Boolean(itemTextOf(charWardrobe) && cActive && cSeen && cActive !== cSeen);
-        const pPicked = Boolean(itemTextOf(personaWardrobe) && pActive && pSeen && pActive !== pSeen);
-        if (cPicked) currentChar.outfit = itemTextOf(charWardrobe);
-        if (pPicked) currentPersona.outfit = itemTextOf(personaWardrobe);
-        const extractAction = (value) => {
-          const found = [];
-          for (const match of String(value || "").matchAll(/=([^=\n]{1,400})/g)) {
-            const text = match[1].trim();
-            if (text) found.push(text);
+        if (!list.length) return reply.send({ skipped: true, reason: "no participants" });
+        const personaRow = await personaRowFor(chat);
+        const persona = personaRow ? personaInfo(personaRow) : null;
+        const personaName = persona?.name || "the user";
+        const all = await runtime.persistence.listMessages(chatId).catch(() => []);
+        const relevant = all.filter((m) => m.role === "user" || m.role === "assistant");
+        let lastUser = -1;
+        for (let i = relevant.length - 1; i >= 0; i -= 1) {
+          if (relevant[i].role === "user") {
+            lastUser = i;
+            break;
           }
-          return found.join("; ");
+        }
+        if (lastUser < 0) return reply.send({ skipped: true, reason: "no user message" });
+        const batch = relevant.slice(lastUser);
+        if (batch[batch.length - 1]?.role !== "assistant") {
+          return reply.send({ skipped: true, reason: "no replies yet" });
+        }
+        if (!batch.some((m) => m.role === "assistant")) {
+          return reply.send({ skipped: true, reason: "no replies yet" });
+        }
+        const key = batch.map((m) => `${m.id || ""}:${String(m.content || "").length}`).join("|");
+        if (session.sceneSyncedKey === key) return reply.send({ skipped: true, reason: "already synced", key });
+
+        const charMeta = [];
+        const currentChars = {};
+        for (const { id, info } of list) {
+          const st = grouped ? session.participants?.[id] || {} : {};
+          const fromBrief = grouped ? storedCharacterBriefServer(st.brief) : storedCharacterBriefServer(session.brief?.character);
+          const base = {
+            room: fromBrief.room || (grouped ? "" : session.settings?.initialLocation || ""),
+            outfit: fromBrief.outfit || (grouped ? "" : session.settings?.initialOutfit || ""),
+            pose: fromBrief.pose || (grouped ? "" : session.settings?.herPoseText || ""),
+            expression: fromBrief.expression || "",
+          };
+          const wardrobe = await wardrobeFor(id, chatId);
+          const wActive = activeIdOfWardrobe(wardrobe);
+          const wText = activeTextOfWardrobe(wardrobe);
+          const seen = grouped ? st.wardrobeSeenId : session.settings?.wardrobeSeenId;
+          if (wText && wActive && (!seen || wActive !== seen)) base.outfit = wText;
+          currentChars[id] = base;
+          charMeta.push({
+            id,
+            name: info?.name || "Character",
+            appearance: info?.baseAppearance || "",
+            wardrobeSeenId: wActive || seen || "",
+          });
+        }
+        const rawPersona = session.personaBrief || session.brief?.persona || {};
+        const currentPersona = {
+          room: rawPersona.room || session.settings?.yourLocation || "",
+          outfit: rawPersona.outfit || session.settings?.yourOutfitText || "",
+          pose: rawPersona.pose || session.settings?.yourPoseText || "",
+          expression: rawPersona.expression || "",
         };
-        const latestAssistant = [...relevant].reverse().find((m) => m.role === "assistant" && (!grouped || !m.characterId || m.characterId === targetId));
-        const latestAction = latestAssistant ? extractAction(latestAssistant.content) : "";
-        if (latestAction) currentChar.pose = latestAction;
-        const settings = {
-          ...(session.settings || {}),
-          initialLocation: "",
-          initialOutfit: "",
-          herPoseText: currentChar.pose || "",
-          yourPoseText: currentPersona.pose || "",
-        };
-        const result = await directorBrief(
-          chatId,
-          settings,
-          characterObj,
-          personaObj,
-          currentChar.outfit || "",
-          currentPersona.outfit || "",
-          { character: currentChar, persona: currentPersona },
-        ).catch(() => null);
-        const mergedChar = mergeDirectorFields(currentChar, result?.character);
-        const mergedPersona = mergeDirectorFields(currentPersona, result?.persona);
-        if (cPicked) mergedChar.outfit = itemTextOf(charWardrobe);
-        if (pPicked) mergedPersona.outfit = itemTextOf(personaWardrobe);
+        const personaWardrobe = await wardrobeFor(personaPlayer(chat)?.id || null, chatId);
+        const pActive = activeIdOfWardrobe(personaWardrobe);
+        const pText = activeTextOfWardrobe(personaWardrobe);
+        const pSeen = session.settings?.yourWardrobeSeenId;
+        if (pText && pActive && (!pSeen || pActive !== pSeen)) currentPersona.outfit = pText;
+
+        const connectionId =
+          session.conversationConnectionId || session.settings?.conversationConnectionId || chat?.connectionId || null;
+        if (!connectionId) return reply.send({ skipped: true, reason: "no chat model connection" });
+        const model = await runtime.languageModels.resolveForRequest({ chatConnectionId: connectionId });
+        const transcript = batch
+          .map((m) => {
+            const text = String(m.agentContent || m.content || "").slice(0, 1200);
+            if (m.role === "user") return `${personaName}: ${text}`;
+            const meta = charMeta.find((c) => c.id === m.characterId) || charMeta[0];
+            return `${meta?.name || "Character"}: ${text}`;
+          })
+          .join("\n");
+        const currentState = JSON.stringify({
+          persona: currentPersona,
+          characters: Object.fromEntries(charMeta.map((c) => [c.id, currentChars[c.id]])),
+        });
+        const completion = await model.chatComplete(
+          sceneSyncPrompt({
+            personaName,
+            personaAppearance: persona?.baseAppearance || "",
+            characters: charMeta,
+            currentState,
+            transcript,
+          }),
+          { temperature: 0.25, maxTokens: 1200 },
+        );
+        const parsed = runtime.json.parseJsonish(completion.content || "") || {};
+        const parsedChars = parsed && typeof parsed.characters === "object" && parsed.characters ? parsed.characters : {};
+        const mergedChars = {};
+        for (const meta of charMeta) {
+          const patch = parsedChars[meta.id] || (charMeta.length === 1 ? parsed.character : null);
+          mergedChars[meta.id] = mergeDirectorFields(currentChars[meta.id], patch);
+        }
+        const mergedPersona = mergeDirectorFields(currentPersona, parsed?.persona);
+
         const fresh = await getSession(chatId);
-        if (stateRevOf(fresh) !== rev) return reply.send({ skipped: true, reason: "state changed", rev: stateRevOf(fresh) });
-        const freshSettings = { ...(fresh.settings || {}) };
-        if (cActive) freshSettings.wardrobeSeenId = cActive;
-        if (pActive) freshSettings.yourWardrobeSeenId = pActive;
+        if (stateRevOf(fresh) !== stateRevOf(session)) {
+          return reply.send({ skipped: true, reason: "state changed", rev: stateRevOf(fresh) });
+        }
+        const nextSettings = { ...(fresh.settings || {}) };
+        let nextParticipants = { ...(fresh.participants || {}) };
+        for (const meta of charMeta) {
+          if (!meta.wardrobeSeenId) continue;
+          if (grouped) {
+            nextParticipants[meta.id] = { ...(nextParticipants[meta.id] || {}), wardrobeSeenId: meta.wardrobeSeenId };
+          } else {
+            nextSettings.wardrobeSeenId = meta.wardrobeSeenId;
+          }
+        }
+        if (pActive) nextSettings.yourWardrobeSeenId = pActive;
+        const now = new Date().toISOString();
+        nextSettings.yourOutfitText = mergedPersona.outfit ?? "";
+        nextSettings.yourLocation = mergedPersona.room ?? "";
+        nextSettings.yourPoseText = mergedPersona.pose ?? "";
         let nextBrief;
         if (grouped) {
-          const freshState = { ...((fresh.participants || {})[targetId] || {}) };
-          const nextParticipants = {
-            ...(fresh.participants || {}),
-            [targetId]: { ...freshState, brief: mergedChar, briefMsgKey: msgKey, reuseKey: null },
-          };
-          nextBrief = {
-            ...(fresh.brief || {}),
-            ...(targetId === ids[0] ? { character: mergedChar } : {}),
-            persona: mergedPersona,
-            generatedAt: new Date().toISOString(),
-          };
-          const next = {
-            ...fresh,
-            participants: nextParticipants,
-            personaBrief: mergedPersona,
-            settings: { ...freshSettings, yourOutfitText: mergedPersona.outfit ?? "", yourLocation: mergedPersona.room ?? "", yourPoseText: mergedPersona.pose ?? "" },
-            brief: nextBrief,
-          };
-          await saveSession(chatId, next);
+          for (const meta of charMeta) {
+            const st = { ...(nextParticipants[meta.id] || {}) };
+            nextParticipants[meta.id] = {
+              ...st,
+              brief: mergedChars[meta.id],
+              reuseKey: null,
+              briefMsgKey: null,
+              sceneEdited: false,
+            };
+          }
+          nextBrief = { ...(fresh.brief || {}), persona: mergedPersona, generatedAt: now };
+          if (charMeta[0]) nextBrief.character = mergedChars[charMeta[0].id];
         } else {
-          nextBrief = { ...(fresh.brief || {}), character: mergedChar, persona: mergedPersona, generatedAt: new Date().toISOString() };
-          const next = {
-            ...fresh,
-            brief: nextBrief,
-            personaBrief: mergedPersona,
-            briefMsgKey: msgKey,
-            settings: {
-              ...freshSettings,
-              initialOutfit: mergedChar.outfit ?? "",
-              initialLocation: mergedChar.room ?? "",
-              herPoseText: mergedChar.pose ?? "",
-              yourOutfitText: mergedPersona.outfit ?? "",
-              yourLocation: mergedPersona.room ?? "",
-              yourPoseText: mergedPersona.pose ?? "",
-            },
-          };
-          await saveSession(chatId, next);
+          const meta = charMeta[0];
+          const mergedChar = mergedChars[meta.id];
+          nextSettings.initialOutfit = mergedChar.outfit ?? "";
+          nextSettings.initialLocation = mergedChar.room ?? "";
+          nextSettings.herPoseText = mergedChar.pose ?? "";
+          nextBrief = { ...(fresh.brief || {}), character: mergedChar, persona: mergedPersona, generatedAt: now };
+          nextParticipants = fresh.participants || {};
         }
+        const next = {
+          ...fresh,
+          settings: nextSettings,
+          participants: nextParticipants,
+          brief: nextBrief,
+          personaBrief: mergedPersona,
+          briefReuseKey: null,
+          sceneSyncedKey: key,
+          stateRev: stateRevOf(fresh) + 1,
+        };
+        await saveSession(chatId, next);
         return reply.send({
           skipped: false,
-          updated: true,
-          rev,
+          key,
+          characters: mergedChars,
+          persona: mergedPersona,
           brief: nextBrief,
-          characterBrief: mergedChar,
-          personaBrief: mergedPersona,
+          settings: nextSettings,
+          participants: grouped ? nextParticipants : undefined,
         });
       });
 
