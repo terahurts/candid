@@ -3757,19 +3757,20 @@ class CandidElement extends HTMLElement {
     }
   }
 
-  async chosenOutfit(side) {
-    const cached = this.state.session?.guessedOutfit?.[side];
+  async chosenOutfit(side, who = null) {
+    const key = side === "character" && who ? `character:${who}` : side;
+    const cached = this.state.session?.guessedOutfit?.[key];
     if (cached?.text) return cached.text;
     try {
       const res = await api(`/api/candid/guess-outfit/${encodeURIComponent(this.state.chatId)}`, {
         method: "POST",
-        body: JSON.stringify({ side, settings: this.state.settings }),
+        body: JSON.stringify({ side, characterId: side === "character" && who ? who : undefined, settings: this.state.settings }),
       });
       const text = String(res?.text || "").trim();
       if (text) {
         this.state.session = {
           ...(this.state.session || {}),
-          guessedOutfit: { ...(this.state.session?.guessedOutfit || {}), [side]: { text } },
+          guessedOutfit: { ...(this.state.session?.guessedOutfit || {}), [key]: { text } },
         };
       }
       return text;
@@ -3977,7 +3978,7 @@ class CandidElement extends HTMLElement {
     try {
       const res = await api(`/api/candid/scene/prefill/${encodeURIComponent(chatId)}`, {
         method: "POST",
-        body: "{}",
+        body: JSON.stringify({ characterId: this.isGroup() ? this.state.activeId : undefined }),
       });
       const f = res?.fields;
       if (!f) return;
@@ -3997,9 +3998,13 @@ class CandidElement extends HTMLElement {
       }
       this.state.settings = {
         ...this.state.settings,
-        initialLocation: values["initial-location"],
-        initialOutfit: values["initial-outfit"],
-        herPoseText: values["her-pose"],
+        ...(this.isGroup()
+          ? {}
+          : {
+              initialLocation: values["initial-location"],
+              initialOutfit: values["initial-outfit"],
+              herPoseText: values["her-pose"],
+            }),
         yourLocation: values["your-location"],
         yourOutfitText: values["your-outfit-text"],
         yourPoseText: values["your-pose"],
@@ -4229,7 +4234,7 @@ class CandidElement extends HTMLElement {
       refs.push(await this.shrink(this.state.charSrc, 640));
     }
     const briefOutfit = brief?.character?.outfit || "";
-    const finalOutfit = outfit.text || briefOutfit || (await this.chosenOutfit("character"));
+    const finalOutfit = outfit.text || briefOutfit || (await this.chosenOutfit("character", who));
     const overrides = s.promptOverrides || {};
     const fresh = s.herFreshPrompt === true;
     if (fresh && (overrides.character || overrides.characterNegative)) {
