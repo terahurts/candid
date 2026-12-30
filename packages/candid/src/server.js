@@ -1191,7 +1191,7 @@ export async function activate(context) {
             ...fresh,
             participants: nextParticipants,
             personaBrief: mergedPersona,
-            settings: { ...freshSettings, yourOutfitText: mergedPersona.outfit ?? "", yourLocation: mergedPersona.room ?? "", yourPoseText: mergedPersona.pose ?? "", ...(targetId === ids[0] ? { initialOutfit: mergedChar.outfit ?? "", initialLocation: mergedChar.room ?? "", herPoseText: mergedChar.pose ?? "" } : {}) },
+            settings: { ...freshSettings, yourOutfitText: mergedPersona.outfit ?? "", yourLocation: mergedPersona.room ?? "", yourPoseText: mergedPersona.pose ?? "" },
             brief: nextBrief,
           };
           await saveSession(chatId, next);

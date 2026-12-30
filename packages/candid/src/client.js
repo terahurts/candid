@@ -2003,13 +2003,22 @@ class CandidElement extends HTMLElement {
     $("custom-framing", this._overlay).value = s.customFraming || "";
     $("custom-wrap", this._overlay).style.display = s.framing === "custom" ? "" : "none";
     $("look", this._overlay).value = s.lookText || "";
-    $("initial-location", this._overlay).value = s.initialLocation || "";
-    $("initial-outfit", this._overlay).value = s.initialOutfit || "";
+    if (this.isGroup()) {
+      const id = this.state.activeId;
+      const raw = this.state.session?.participants?.[id]?.brief || null;
+      const st = this.state.groupBriefs?.[id] || (raw?.character && !raw.outfit ? raw.character : raw) || {};
+      for (const el of this._overlay.querySelectorAll('[data-state="initial-location"]')) el.value = st.room || "";
+      for (const el of this._overlay.querySelectorAll('[data-state="initial-outfit"]')) el.value = st.outfit || "";
+      for (const el of this._overlay.querySelectorAll('[data-state="her-pose"]')) el.value = st.pose || "";
+    } else {
+      $("initial-location", this._overlay).value = s.initialLocation || "";
+      $("initial-outfit", this._overlay).value = s.initialOutfit || "";
+    }
     $("your-location", this._overlay).value = s.yourLocation || "";
     $("your-outfit-text", this._overlay).value = s.yourOutfitText || "";
     $("her-fresh", this._overlay).checked = !!s.herFreshPrompt;
     $("your-fresh", this._overlay).checked = !!s.yourFreshPrompt;
-    $("her-pose", this._overlay).value = s.herPoseText || "";
+    if (!this.isGroup()) $("her-pose", this._overlay).value = s.herPoseText || "";
     $("your-pose", this._overlay).value = s.yourPoseText || "";
     $("size", this._overlay).value = s.size;
     $("refresh-every", this._overlay).value = String(s.refreshEvery || 0);
@@ -4064,6 +4073,9 @@ class CandidElement extends HTMLElement {
     if (!this.isGroup() || !this.participant(id)) return;
     this.state.activeId = id;
     this.renderGroup();
+    // Tile switch: drop any per-box edit markers so the focused character's own
+    // pose/location/outfit paint cleanly instead of keeping the previous tile's text.
+    for (const el of this._overlay?.querySelectorAll("[data-state]") || []) delete el.dataset.dirty;
     this.loadActiveCharSettings();
     const personaBrief = this.state.groupPersonaBrief || this.state.session?.brief?.persona || this.state.session?.personaBrief || null;
     this.showTrackedState({
