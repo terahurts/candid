@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T04:10:38.834Z",
+  "generatedAt": "2026-12-31T14:00:42.295Z",
   "packages": [
     {
       "manifest": {
@@ -2957,7 +2957,7 @@
         },
         "id": "long-term-memory",
         "name": "Long-Term Memory",
-        "version": "1.8.8",
+        "version": "1.8.10",
         "description": "Remembers important things from your chats, characters, and lorebooks, and brings them back when they matter. Enable it per chat from Chat settings → Agents → Long-Term Memory. In Roleplay and Game, you can also add it from Chat settings → Agents → Misc agents.",
         "engine": {
           "min": "2.5.3",
@@ -3025,18 +3025,18 @@
           },
           {
             "path": "server.mjs",
-            "sha256": "7928d1463688c43aabda019fe6bc89023ec003b79d66321afef56f5663019748",
-            "bytes": 620859
+            "sha256": "c4b4ce2b3bd10ae1d28ed82abb72450a3b908388240efad925533ceee80bab1d",
+            "bytes": 627123
           },
           {
             "path": "phone-server.js",
-            "sha256": "16aa14a89d1a67eecd68354c0f89be3e9ebb75d5258dd819cf15616fa49e5616",
-            "bytes": 1087072
+            "sha256": "ab39a971de8e7fcede7b205bad23fa483369559b9bfdf0ec0dde4db986362d4e",
+            "bytes": 1093635
           },
           {
             "path": "client.js",
-            "sha256": "87cc3046bbb1d3cc895b637799b9f1fdeb6a25d8f2ff67c80f9a34426af0ccc0",
-            "bytes": 1229409
+            "sha256": "d2e073450fb3e8e9a307eb2c4e90af6a5b162134b7824adc1c8d1b6700ee628b",
+            "bytes": 1229415
           },
           {
             "path": "assets/onboarding/activity-log-small.webp",
@@ -3195,9 +3195,9 @@
       "category": "misc",
       "iconUrl": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/main/artwork/agent-covers/long-term-memory.png",
       "artifact": {
-        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/long-term-memory-1.8.8.zip",
-        "sha256": "97546284ed5afad5737105a6fad85bcf9a91cdc0ceaa69e3b6604199c7a0fe7e",
-        "bytes": 4824929
+        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/long-term-memory-1.8.10.zip",
+        "sha256": "f858415c61b261ba792f1e0869246496b51c838babeece9a98768bd19e0847c7",
+        "bytes": 4837763
       },
       "documentationUrl": "https://github.com/Pasta-Devs/Marinara-Agents#long-term-memory"
     },
@@ -3629,7 +3629,7 @@
         },
         "id": "otome-forge",
         "name": "Otome Hearth",
-        "version": "0.97.1",
+        "version": "0.98.0",
         "description": "An otome game in its own Home tab, made from your own characters: love interests who remember what you chose, their messages to you, dates and mini-games, and wishes for outfits and memories paid for only with Starlight you earn. Install it, restart Marinara Engine when prompted, then open Home → Otome Hearth.",
         "engine": {
           "min": "2.5.1",
@@ -3688,18 +3688,18 @@
           },
           {
             "path": "server.mjs",
-            "sha256": "8149de70b1af44109610cbf1bb4a6d4c91c471cba3af71e5c35c030146d7d8ea",
-            "bytes": 1089293
+            "sha256": "41f84c62ce6dd60fb06d6a2e205c13ec54d709b98ce7b8798a05494ae4e7ca40",
+            "bytes": 1105214
           },
           {
             "path": "phone-server.js",
-            "sha256": "73ea95cee93a58347aa77f1932a89f9e81e31c1a7f0e99f48291c77121888e3c",
-            "bytes": 1574499
+            "sha256": "05331f3559a1bb0b88f318a43f03fc7943dd5a2fd1e0697971b8496dc1b05197",
+            "bytes": 1591108
           },
           {
             "path": "client.js",
-            "sha256": "67f99d3364c4b6039cdb2554d4d7f761dac81626f962c608c45581414dd7a087",
-            "bytes": 1873921
+            "sha256": "d5845f0cbbc807aace6cd4922de470ca6c733ac8ae4717f4eab9123a4f377875",
+            "bytes": 1895529
           },
           {
             "path": "otome-hearth-icon.png",
@@ -3828,9 +3828,9 @@
       "category": "misc",
       "iconUrl": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/main/artwork/agent-covers/otome-forge.png",
       "artifact": {
-        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/otome-forge-0.97.1.zip",
-        "sha256": "df1f4a8cd76e127a96a3d527488d2c1bb25f4b70cc810f079ed576d265b48c04",
-        "bytes": 5610259
+        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/otome-forge-0.98.0.zip",
+        "sha256": "d0f977c16e6b214146f48f64df4ff3dd615be370c48e7813e0f969e70c52607a",
+        "bytes": 5664397
       },
       "documentationUrl": "https://github.com/Pasta-Devs/Marinara-Agents/blob/main/packages/otome-forge/README.md"
     },
