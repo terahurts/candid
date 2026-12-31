@@ -1346,6 +1346,13 @@ class CandidElement extends HTMLElement {
               <label class="field">Image connection
                 <select id="image-connection"><option value="">Chat default</option></select>
               </label>
+              <label class="field">Scene sync model
+                <select id="scene-model"><option value="">Chat model (default)</option></select>
+              </label>
+              <label class="field">Outfit guess model
+                <select id="outfit-model"><option value="">Chat model (default)</option></select>
+              </label>
+              <p class="hint">Scene sync updates the scene fields before each image prompt. Outfit guess picks clothing when a side has no wardrobe item. Both use the chat's selected model unless set here.</p>
               <label class="field">Size
                 <select id="size"><option value="720">720p class</option><option value="1080">1080p class</option><option value="custom">Custom</option></select>
               </label>
@@ -2025,6 +2032,8 @@ class CandidElement extends HTMLElement {
     $("style-profile", this._overlay).value = s.styleProfileId || "photorealistic";
     $("image-connection", this._overlay).value = this.state.session?.imageConnectionId || "";
     $("chat-connection", this._overlay).value = this.state.session?.conversationConnectionId || "";
+    if ($("scene-model", this._overlay)) $("scene-model", this._overlay).value = s.sceneModel || "";
+    if ($("outfit-model", this._overlay)) $("outfit-model", this._overlay).value = s.outfitModel || "";
     $("last-frame", this._overlay).checked = s.useLastFrame !== false;
     $("remember", this._overlay).checked = s.remember !== false;
     $("ask-accept", this._overlay).checked = !!s.askToAccept;
@@ -2113,6 +2122,8 @@ class CandidElement extends HTMLElement {
         Math.max(0, Number.parseInt($("refresh-every", this._overlay).value, 10) || 0),
       ),
       styleProfileId: $("style-profile", this._overlay).value,
+      sceneModel: $("scene-model", this._overlay)?.value || "",
+      outfitModel: $("outfit-model", this._overlay)?.value || "",
       useLastFrame: $("last-frame", this._overlay).checked,
       remember: $("remember", this._overlay).checked,
       askToAccept: $("ask-accept", this._overlay).checked,
@@ -2149,6 +2160,8 @@ class CandidElement extends HTMLElement {
     };
     fill("image-connection", image, this.state.session?.imageConnectionId);
     fill("chat-connection", chat, this.state.session?.conversationConnectionId);
+    fill("scene-model", chat, this.state.settings?.sceneModel);
+    fill("outfit-model", chat, this.state.settings?.outfitModel);
     this.state.connections = { image, chat };
   }
 

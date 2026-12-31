@@ -428,12 +428,13 @@ export async function activate(context) {
     const recent = await recentMessages(chatId);
     const chosen = side === "user" ? settings.yourOutfit : settings.herOutfit;
     const look = side === "user" ? settings.lookText || "" : "";
-    const key = JSON.stringify({ v: 3, who, description, chosen, look, recent });
+    const baseConnectionId =
+      session.conversationConnectionId || settings.conversationConnectionId || chat?.connectionId || null;
+    const connectionId = String(settings.outfitModel || session.settings?.outfitModel || "").trim() || baseConnectionId;
+    if (!connectionId) return "";
+    const key = JSON.stringify({ v: 4, model: connectionId, who, description, chosen, look, recent });
     const cache = session.guessedOutfit || {};
     if (cache[side]?.key === key && cache[side]?.text) return cache[side].text;
-    const connectionId =
-      session.conversationConnectionId || settings.conversationConnectionId || chat?.connectionId || null;
-    if (!connectionId) return "";
     const model = await runtime.languageModels.resolveForRequest({ chatConnectionId: connectionId });
     const completion = await model.chatComplete(outfitGuessPrompt(who, description, recent), {
       temperature: 0.5,
@@ -1137,7 +1138,10 @@ export async function activate(context) {
         if (!batch.some((m) => m.role === "assistant")) {
           return reply.send({ skipped: true, reason: "no replies yet" });
         }
-        const key = batch.map((m) => `${m.id || ""}:${String(m.content || "").length}`).join("|");
+        const baseConnectionId =
+          session.conversationConnectionId || session.settings?.conversationConnectionId || chat?.connectionId || null;
+        const connectionId = String(session.settings?.sceneModel || "").trim() || baseConnectionId;
+        const key = `${connectionId || ""}|` + batch.map((m) => `${m.id || ""}:${String(m.content || "").length}`).join("|");
         if (session.sceneSyncedKey === key) return reply.send({ skipped: true, reason: "already synced", key });
 
         const charMeta = [];
@@ -1177,8 +1181,6 @@ export async function activate(context) {
         const pSeen = session.settings?.yourWardrobeSeenId;
         if (pText && pActive && (!pSeen || pActive !== pSeen)) currentPersona.outfit = pText;
 
-        const connectionId =
-          session.conversationConnectionId || session.settings?.conversationConnectionId || chat?.connectionId || null;
         if (!connectionId) return reply.send({ skipped: true, reason: "no chat model connection" });
         const model = await runtime.languageModels.resolveForRequest({ chatConnectionId: connectionId });
         const transcript = batch

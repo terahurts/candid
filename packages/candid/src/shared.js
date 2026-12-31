@@ -47,6 +47,8 @@ export const DEFAULT_SETTINGS = {
   personaBriefNote: "",
   retention: "current",
   actionPrompt: "",
+  sceneModel: "",
+  outfitModel: "",
   sceneAdjusted: false,
 };
 
