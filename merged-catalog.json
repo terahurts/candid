@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-01T04:10:38.169Z",
+  "generatedAt": "2027-01-01T11:14:31.150Z",
   "packages": [
     {
       "manifest": {
@@ -2957,7 +2957,7 @@
         },
         "id": "long-term-memory",
         "name": "Long-Term Memory",
-        "version": "1.8.17",
+        "version": "1.8.18",
         "description": "Remembers important things from your chats, characters, and lorebooks, and brings them back when they matter. Enable it per chat from Chat settings → Agents → Long-Term Memory. In Roleplay and Game, you can also add it from Chat settings → Agents → Misc agents.",
         "engine": {
           "min": "2.5.3",
@@ -3025,18 +3025,18 @@
           },
           {
             "path": "server.mjs",
-            "sha256": "68041932c205ed3df954fab1bdd1af91dedb810e936ae1c0ec90f2a74b046771",
-            "bytes": 645271
+            "sha256": "23d51c9bfbf35a22ff73338da99345d2fc2aac23c3ed507ece894db08adbb963",
+            "bytes": 645988
           },
           {
             "path": "phone-server.js",
-            "sha256": "f79b4540b51caef33c53b416c7fd8e8a26b3ed11d51708b8a3ecffca69523832",
-            "bytes": 1112360
+            "sha256": "de10f4d3d2c1b6e06ee98b7386f5edac40cd87bd134b02ce28314ffcb69b100a",
+            "bytes": 1113077
           },
           {
             "path": "client.js",
-            "sha256": "fabe7f6370c5d0143fc074b33c49e36b76fceebf961ef519ed3dcd2b35a41513",
-            "bytes": 1409336
+            "sha256": "5f88d31f19479f5edd3efeebc62a2d1f358cc2b1ef92c5c6912d452f43daf9cb",
+            "bytes": 1409644
           },
           {
             "path": "assets/onboarding/activity-log-small.webp",
@@ -3195,9 +3195,9 @@
       "category": "misc",
       "iconUrl": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/main/artwork/agent-covers/long-term-memory.png",
       "artifact": {
-        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/long-term-memory-1.8.17.zip",
-        "sha256": "8c6f12e1b0552008bc616541035c725468188d4c15458549eb21ad3ef5388c5b",
-        "bytes": 5054557
+        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/long-term-memory-1.8.18.zip",
+        "sha256": "f30ec2848a0c33d785cac7984fdb10765ab5e7c3c573657566ad16a96e59c3ed",
+        "bytes": 5056299
       },
       "documentationUrl": "https://github.com/Pasta-Devs/Marinara-Agents#long-term-memory"
     },
@@ -4908,7 +4908,7 @@
         },
         "id": "slurp2",
         "name": "Slurp",
-        "version": "0.7.9",
+        "version": "0.7.10",
         "description": "A private social app for your characters. Turn characters and personas into creators, post public or locked photos, and watch a simulated audience follow, subscribe, unlock, comment, and message them. By default, it is tuned for an adult experience. Install it, restart Marinara Engine when prompted, then open Home → Slurp.",
         "localizations": {
           "de": {
@@ -4977,13 +4977,13 @@
           },
           {
             "path": "server.mjs",
-            "sha256": "ca69eca186daa7b8d9d3d0df36ffdacad6e7a7fa7503fca97b2c335d49915620",
-            "bytes": 2181257
+            "sha256": "6f866886214f42d881cf76b90d2ff9cce6973b8a84b1c55b98059040fc6dd03b",
+            "bytes": 2181272
           },
           {
             "path": "client.js",
-            "sha256": "6f882434e16ed0c5608b92c2b3d3cc78559d09c77957989d76d1deb7846fa4ba",
-            "bytes": 3069832
+            "sha256": "623cb699466585e2070934c9881c3708f78b7bf9aeabe605f374affc0721a68b",
+            "bytes": 3070062
           },
           {
             "path": "slurp2-logo.png",
@@ -5041,9 +5041,9 @@
       "category": "misc",
       "iconUrl": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/main/artwork/agent-covers/slurp2.png",
       "artifact": {
-        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/slurp2-0.7.9.zip",
-        "sha256": "ef731771e93a00a5720a5446a5409f35ad592ae8bb75f30a6f1a0a7eb7419fa2",
-        "bytes": 6332294
+        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/slurp2-0.7.10.zip",
+        "sha256": "252024ea9c898b7b54a9807ffae74720dec8ae872ddfa9c698958764b05b1150",
+        "bytes": 6332540
       },
       "documentationUrl": "https://github.com/Pasta-Devs/Marinara-Agents/blob/main/packages/slurp2/README.md"
     },
