@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-01T11:14:31.150Z",
+  "generatedAt": "2027-01-02T01:00:43.213Z",
   "packages": [
     {
       "manifest": {
@@ -3629,7 +3629,7 @@
         },
         "id": "otome-forge",
         "name": "Otome Hearth",
-        "version": "0.98.0",
+        "version": "0.98.2",
         "description": "An otome game in its own Home tab, made from your own characters: love interests who remember what you chose, their messages to you, dates and mini-games, and wishes for outfits and memories paid for only with Starlight you earn. Install it, restart Marinara Engine when prompted, then open Home → Otome Hearth.",
         "engine": {
           "min": "2.5.1",
@@ -3688,18 +3688,18 @@
           },
           {
             "path": "server.mjs",
-            "sha256": "41f84c62ce6dd60fb06d6a2e205c13ec54d709b98ce7b8798a05494ae4e7ca40",
-            "bytes": 1105214
+            "sha256": "7876dd65c6eae0ba3d79e5010f47f6591a6c3cb7b9346489c3535b12c52bc710",
+            "bytes": 1105907
           },
           {
             "path": "phone-server.js",
-            "sha256": "05331f3559a1bb0b88f318a43f03fc7943dd5a2fd1e0697971b8496dc1b05197",
-            "bytes": 1591108
+            "sha256": "a647e4e483ff7514d9943adcc16254051310ca86ba46aeca5f442694e9c74785",
+            "bytes": 1591931
           },
           {
             "path": "client.js",
-            "sha256": "d5845f0cbbc807aace6cd4922de470ca6c733ac8ae4717f4eab9123a4f377875",
-            "bytes": 1895529
+            "sha256": "c5003f6e79c4a53915e74f72951a9c759e0975eccb859dd13b37fc8f34810596",
+            "bytes": 1895667
           },
           {
             "path": "otome-hearth-icon.png",
@@ -3828,9 +3828,9 @@
       "category": "misc",
       "iconUrl": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/main/artwork/agent-covers/otome-forge.png",
       "artifact": {
-        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/otome-forge-0.98.0.zip",
-        "sha256": "d0f977c16e6b214146f48f64df4ff3dd615be370c48e7813e0f969e70c52607a",
-        "bytes": 5664397
+        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/otome-forge-0.98.2.zip",
+        "sha256": "e09cd94a6192abc71abee74b39d4a0f460402eaaee4130e53e3788d0fcced51e",
+        "bytes": 5666051
       },
       "documentationUrl": "https://github.com/Pasta-Devs/Marinara-Agents/blob/main/packages/otome-forge/README.md"
     },
@@ -4074,7 +4074,7 @@
         },
         "id": "quartermaster",
         "name": "Quartermaster",
-        "version": "0.4.1",
+        "version": "0.5.0",
         "description": "An RPG character sheet and inventory for Roleplay: equip gear around your persona's portrait, save outfits, get AI art for items, and let it keep everything in step with the story. Add the agent in Chat settings → Agents → Tracker agents for Roleplay mode.",
         "engine": {
           "min": "2.5.3",
@@ -4103,18 +4103,18 @@
           },
           {
             "path": "client.js",
-            "sha256": "22bfc02a8963152cf61dbbfe32609a64eaa2a1bf24e1907d2b88a1a4b46c3ffe",
-            "bytes": 387255
+            "sha256": "087a8f1ed0db0245866a7366646958bce6b077e3725022cad953f87c161b355c",
+            "bytes": 449609
           },
           {
             "path": "server.mjs",
-            "sha256": "58219ca6106465d72557d1e2e760c97dc50b3e5c0713793899eb24278c644cd2",
-            "bytes": 177116
+            "sha256": "42c34c3ab38ccc88119474698e6ba7d73b0d6b528e7ac58b64535fc6177ab248",
+            "bytes": 226925
           },
           {
             "path": "phone-server.js",
-            "sha256": "484b88df7066199f3f09e2575b4312feabf98ba523c84e807d78b9cca1536ceb",
-            "bytes": 61919
+            "sha256": "e3840a809955f75a86a62aef096ff88e9af4bdae7524594d747ad84a96f5ab1f",
+            "bytes": 84039
           },
           {
             "path": "icons/armor_legs.webp",
@@ -4241,9 +4241,9 @@
       "iconUrl": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/main/artwork/agent-covers/quartermaster.png",
       "documentationUrl": "https://github.com/Pasta-Devs/Marinara-Agents/blob/main/packages/quartermaster/README.md",
       "artifact": {
-        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/quartermaster-0.4.1.zip",
-        "sha256": "a104f021c8cc0a7e91ae5834fe313f5d4e9902d2274a9b1e8494a368c7b1a9cf",
-        "bytes": 671123
+        "url": "https://raw.githubusercontent.com/Pasta-Devs/Marinara-Agents/staging/artifacts/quartermaster-0.5.0.zip",
+        "sha256": "b296cecee7e36994b0ec3e848124fc678a71d714ef1ff1699fc76c00fd602a72",
+        "bytes": 805406
       }
     },
     {
